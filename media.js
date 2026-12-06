@@ -6,6 +6,9 @@ let prepared;
 let generation = 0;
 let currentCrop = 0;
 let wanted;
+let stageMotion;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const motionTiming = {duration:300,easing:'cubic-bezier(.45,.02,.28,1)',fill:'both'};
 
 const database = new Promise((resolve,reject) => {
   const request = indexedDB.open('tt-studio-media',1);
@@ -91,6 +94,11 @@ export async function playMedia(slot,crop) {
   stage.dataset.slot = slot;
   stage.classList.add('priming');
   stage.hidden = false;
+  stage.classList.remove('closing');
+  document.body.classList.add('playing-overlay');
+  if (!motionPreference.matches) {
+    stageMotion = stage.animate([{transform:'translateX(100%)'},{transform:'translateX(0)'}],motionTiming);
+  }
   positionVideo(player,crop);
   if (player.currentTime > .015) player.currentTime = 0;
   try {
@@ -100,17 +108,33 @@ export async function playMedia(slot,crop) {
     if (attempt !== generation) return false;
     stage.classList.remove('priming');
     return true;
-  } catch {
-    if (attempt === generation) closeMedia();
-    return false;
+  } catch (error) {
+    if (attempt !== generation) return false;
+    closeMedia();
+    throw error;
   }
 }
 
 export function closeMedia(notify = false) {
-  if (stage.hidden) return false;
+  if (stage.hidden || stage.classList.contains('closing')) return false;
   generation++;
-  stage.hidden = true;
   player.pause();
+  stage.classList.add('closing');
+  document.body.classList.remove('playing-overlay');
+  const hide = () => {
+    stage.hidden = true;
+    stage.classList.remove('closing','priming');
+    stageMotion?.cancel();
+    stageMotion = undefined;
+    prepareMedia(wanted);
+  };
+  if (document.hidden || motionPreference.matches) hide();
+  else {
+    const current = getComputedStyle(stage).transform;
+    stageMotion?.cancel();
+    stageMotion = stage.animate([{transform:current},{transform:'translateX(100%)'}],motionTiming);
+    stageMotion.onfinish = hide;
+  }
   if (notify) document.dispatchEvent(new Event('tt-video-close'));
   return true;
 }
@@ -118,7 +142,7 @@ export function closeMedia(notify = false) {
 function close() { closeMedia(true); }
 player.addEventListener('loadedmetadata',()=>positionVideo(player,currentCrop));
 player.addEventListener('ended',close);
-player.addEventListener('error',close);
+player.addEventListener('error',()=>{ if (!stage.classList.contains('priming')) close(); });
 document.querySelector('#close-video').addEventListener('click',close);
 document.addEventListener('keydown',event=>{ if (event.key==='Escape') close(); });
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) close(); });
