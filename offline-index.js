@@ -1,5 +1,5 @@
 self.studioShell = {
-  "version": "753630f6d386793b7cce",
+  "version": "78e927143dbe970264af",
   "files": [
     "app.js",
     "assets/analytics-back.png",
@@ -55,6 +55,8 @@ self.studioShell = {
     "assets/music.svg",
     "assets/play.svg",
     "assets/player-back.png",
+    "assets/player-loading-still.png",
+    "assets/player-loading.webp",
     "assets/post-0.jpg",
     "assets/post-1.jpg",
     "assets/post-2.jpg",
@@ -77,6 +79,7 @@ self.studioShell = {
     "assets/studio-extra-2.webp",
     "assets/studio-feed-wait.webp",
     "assets/studio-inspiration.jpg",
+    "assets/studio-lettering.png",
     "assets/studio-loading-still.png",
     "assets/studio-loading.webp",
     "assets/studio-offer-gift.png",

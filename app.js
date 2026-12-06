@@ -38,13 +38,92 @@ const command = (action, text, cls = '', label = '') =>
   '<button type="button" class="' + cls + '" data-action="' + esc(action) + '"' +
   (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + text + '</button>';
 const image = (src, alt, cls = '') => '<img class="' + cls + '" src="' + esc(src) + '" alt="' + esc(alt) + '">';
-const heading = (name, info = true) => '<h2>' + esc(name) + (info ? command('info:' + name, icon('analytics-info'), 'info', 'О разделе «' + name + '»') : '') + '</h2>';
+// Native lettering at the Redmi reference resolution. Only use artwork on an exact text match.
+const lettering = {
+  title: {
+    "TikTok Studio": [101.333, 12.333, 0],
+    "Аналитика": [85.333, 11.333, 15],
+    "Анализ видео": [110.333, 13.0, 29],
+  },
+  tab: {
+    "Инструменты": [89.667, 12.667, 44],
+    "Трансляция": [77.667, 12.667, 59],
+    "Вдохновение": [88.333, 11.333, 74],
+    "Обзор": [41.667, 13.667, 88],
+    "Контент": [53.0, 10.0, 104],
+    "Зрители": [55.333, 12.667, 116],
+  },
+  heading: {
+    "Статистика": [90.667, 11.667, 131],
+    "Монетизация": [106.333, 13.0, 145],
+    "Вдохновение": [104.667, 13.0, 160],
+    "Основные метрики": [153.333, 14.667, 175],
+    "Источник трафика": [148.0, 15.0, 192],
+    "Ваши лучшие публикации": [242.333, 18.0, 209],
+    "Источники трафика": [158.333, 15.0, 229],
+  },
+  stat: {
+    "Просмотры публикаций": [69.0, 27.0, 246],
+    "итогового подписчика": [68.667, 24.0, 275],
+    "Лайки": [36.0, 9.667, 301],
+  },
+  tool: {
+    "Работа с Исполнителями": [67.0, 36.0, 313],
+    "TikTok Shop for Seller": [60.333, 22.333, 351],
+    "Программа игровых поощрений": [60.0, 37.667, 376],
+    "Программа поощрений за эфиры": [60.0, 37.667, 416],
+  },
+  action: {
+    "См. сведения": [90.0, 11.667, 456],
+    "Подробнее": [74.0, 13.667, 470],
+    "Больше возможностей для зарабо…": [258.667, 14.333, 486],
+  },
+  pill: {
+    "Публикации": [77.0, 13.0, 503],
+    "Авторы": [47.0, 12.0, 518],
+  },
+  period: {
+    "7 дней": [40.667, 12.0, 532],
+    "28 дней": [50.0, 11.667, 546],
+    "60 дней": [49.667, 11.667, 560],
+    "365 дней": [57.667, 11.667, 574],
+  },
+  metric: {
+    "Просмотры профиля": [122.0, 11.667, 588],
+    "Лайки": [36.0, 9.667, 602],
+    "Комментарии": [80.0, 11.333, 614],
+    "Репосты": [48.0, 9.0, 628],
+    "Ожид. награды": [88.667, 11.333, 639],
+    "Просмотры видео": [106.0, 11.333, 653],
+    "Новые подписчики": [111.0, 10.333, 667],
+  },
+  offerTitle: {
+    "Награды из эфиров": [86.0, 32.667, 680],
+    "Суперподписка": [116.333, 13.667, 715],
+  },
+  offerCopy: {
+    "Начните трансляцию, получайте Подарки …": [122.667, 27.0, 731],
+    "Наладьте более тесную связь со зрителями с помощ…": [121.333, 43.333, 760],
+  },
+  caption: {
+    "Рекомендации": [94.0, 11.0, 806],
+  },
+};
+
+function labelInk(role, text) {
+  const size = lettering[role]?.[text];
+  if (!Array.isArray(size)) return esc(text);
+  const [width,height,offset] = size;
+  return '<i class="native-label" style="--ink-w:'+width+'px;--ink-h:'+height+'px;--ink-y:-'+offset+'px">'+esc(text)+'</i>';
+}
+const heading = (name, info = true) => '<h2>' + labelInk('heading',name) + (info ? command('info:' + name, icon('analytics-info'), 'info', 'О разделе «' + name + '»') : '') + '</h2>';
 const card = (name, body, info = true) => '<section class="card">' + heading(name, info) + body + '</section>';
+const tabLettering = {tab:'tab',range:'period',inspire:'pill'};
 const tabs = (names, current, action, cls = 'tabs') =>
   '<div class="' + cls + '" role="group">' + names.map((name, i) =>
-    command(action + ':' + i, esc(name)+(action==='tab' && i===current?'<span class="tab-indicator"></span>':''), i === current ? 'active' : '')
+    command(action + ':' + i, labelInk(tabLettering[action],name)+(action==='tab' && i===current?'<span class="tab-indicator"></span>':''), i === current ? 'active' : '')
   ).join('') + '</div>';
-const caption = (text) => '<p class="caption">' + esc(text) + '</p>';
+const caption = (text) => '<p class="caption">' + labelInk('caption',text) + '</p>';
 const percent = (n) => (Math.round(Number(n) * 10) / 10).toFixed(1) + '%';
 const clamp = (n) => Math.min(100, Math.max(0, Number(n) || 0));
 const state = {page:'studio', studio:0, account:1, video:1, range:0, rank:0, metric:0, loading:false, post:0, inspire:0};
@@ -73,7 +152,10 @@ function renderChart(canvas) {
   ctx.scale(ratio, ratio);
   ctx.font = '10px "TikTok Sans", sans-serif';
   const axisWidth = Math.max(0,...labels.map(label=>ctx.measureText(label).width));
-  const left = 5, right = width - Math.max(15,axisWidth+10), top = 14, bottom = height - 23;
+  const timeline = canvas.closest('.timeline');
+  const left = timeline ? 9 : 5;
+  const right = width - (timeline ? 36 : Math.max(15,axisWidth+10));
+  const top = 14, bottom = height - (timeline ? 9 : 23);
   const axis = Number(String(labels[0] ?? '').replaceAll(',', '').replace(/[^0-9.]/g, '')) *
     (String(labels[0]).includes('K') ? 1000 : 1);
   const max = Math.max(axis || 0, ...values, 1);
@@ -205,7 +287,7 @@ function metrics(group) {
   const current = options[state.metric] ?? options[0];
   const account = state.page === 'account';
   const grid = options.map(([name, value, delta, comparison], i) => command('metric:'+i,
-    '<span class="metric-name">' + esc(name) + '</span><strong>' + esc(value) + '</strong>' +
+    '<span class="metric-name">' + labelInk('metric',name) + '</span><strong>' + esc(value) + '</strong>' +
     (account ? '<span class="change">' + (delta ? '<b>' + icon('analytics-up') + ' ' + esc(delta) + '</b> ' : '') +
       '<span class="comparison">' + esc(comparison ? (delta ? '('+comparison+')' : comparison) : '−') + '</span></span>' : ''),
     'metric' + (i === state.metric ? ' selected' : '')
@@ -260,9 +342,9 @@ const sourceCards = (data) => card(state.page === 'video' ? 'Источники 
     caption('Используйте функцию продвижения, чтобы увеличить просмотры.'), 'standalone') + '</section>';
 
 function studioStats() {
-  const statRows = config.studio.stats.map(([label,value,delta]) => '<div><span>' + esc(label) + '</span><strong>' + esc(value) +
+  const statRows = config.studio.stats.map(([label,value,delta]) => '<div><span>' + labelInk('stat',label) + '</span><strong>' + esc(value) +
     '</strong><small>' + icon('studio-trend') + esc(delta) + ' <em>7 дн.</em></small></div>').join('');
-  return '<section class="card">'+command('nav:account:1','<strong>Статистика</strong>'+arrow(),'standalone card-link')+
+  return '<section class="card">'+command('nav:account:1','<strong>'+labelInk('heading','Статистика')+'</strong>'+arrow(),'standalone card-link')+
     command('nav:account:1',statRows,'stats')+'</section>';
 }
 
@@ -270,19 +352,19 @@ function studio() {
   const {offers, tools, gallery, popular, academy} = config.studio;
   if (state.studio) return card('Трансляция', caption('Начните трансляцию и отслеживайте её результаты.'), false);
   const toolsHTML = tools.map((label,i) => command('info:'+label,
-    '<span>' + icon('studio-tool-' + i) + '</span>' + esc(label),'shortcut')).join('');
+    '<span>' + icon('studio-tool-' + i) + '</span>' + labelInk('tool',label),'shortcut')).join('');
   const tiles = (items,cls='') => '<div class="studio-gallery '+cls+'">'+items.map(([name,src]) =>
     command('info:'+name,image(src,'')+'<span>'+esc(name)+'</span>','gallery-card')).join('')+'</div>';
   const moreTools = ['Проверка акк…','Продвижение','Преимущества'].map((name,i)=>
     command('info:'+name,icon('studio-extra-'+i,'webp')+esc(name),'more-tool')).join('');
   return '<div class="studio-content">'+studioStats()+
-    '<section class="card">' + command('info:Монетизация','<strong>Монетизация</strong>' + arrow(),'standalone card-link') +
+    '<section class="card">' + command('info:Монетизация','<strong>'+labelInk('heading','Монетизация')+'</strong>' + arrow(),'standalone card-link') +
     '<div class="offers">' + offers.map(([label,description,cta],i) =>
-      command('info:'+label, icon(i ? 'studio-offer-rocket' : 'studio-offer-gift') + '<strong>' + esc(label) + '</strong><span>' +
-        esc(description) + '</span><b>' + esc(cta) + '</b>','offer')).join('') + '</div>' +
+      command('info:'+label, icon(i ? 'studio-offer-rocket' : 'studio-offer-gift') + '<strong>' + labelInk('offerTitle',label) + '</strong><span>' +
+        labelInk('offerCopy',description) + '</span><b>' + labelInk('action',cta) + '</b>','offer')).join('') + '</div>' +
     '<div class="shortcuts">' + toolsHTML + '</div>' +
-    command('info:Монетизация','Больше возможностей для зарабо…','earn') + '</section>' +
-    '<section class="card">' + command('nav:account:0','<strong>Вдохновение</strong>' + arrow(),'standalone card-link') +
+    command('info:Монетизация',labelInk('action','Больше возможностей для зарабо…'),'earn') + '</section>' +
+    '<section class="card">' + command('nav:account:0','<strong>'+labelInk('heading','Вдохновение')+'</strong>' + arrow(),'standalone card-link') +
     tabs(['Публикации','Авторы','Поисковые запросы'],state.inspire,'inspire','pills studio-pills') +
     caption('Рекомендации') + tiles(gallery) + caption('Популярное') + tiles(popular)+
     command('nav:account:0','Больше идей для вдохновения','earn')+'</section>'+
@@ -425,7 +507,8 @@ export function render({keepScroll = false} = {}) {
   const {page} = state;
   const studioPage = page === 'studio';
   const accountPage = page === 'account';
-  const showRanges = accountPage && state.account !== 0;
+  const sectionPending = state.loading === 'section';
+  const showRanges = !sectionPending && accountPage && state.account !== 0;
   const loader = state.loading === 'stats' ? '<div class="studio-loading-cards"><div>'+loadingDots+'</div></div>'+studioStats() : state.loading === 'cards'
     ? '<div class="studio-loading-cards">'+Array.from({length:3},()=>'<div>'+loadingDots+'</div>').join('')+'</div>'
     : '<div class="page-loading">'+loadingDots+'</div>';
@@ -433,10 +516,10 @@ export function render({keepScroll = false} = {}) {
   const clock = new Intl.DateTimeFormat('ru',{hour:'2-digit',minute:'2-digit'}).format(new Date());
   app.innerHTML = (config.settings.statusBar ? '<div class="status-bar">'+clock+'</div>' : '') +
     '<header class="toolbar">' + command('back',icon(studioPage?'studio-back':'analytics-back'),'back','Назад') +
-    '<h1>'+esc(config[page].title)+'</h1>' +
+    '<h1>'+labelInk('title',config[page].title)+'</h1>' +
     (studioPage ? command('menu',icon('studio-settings'),'menu','Меню') : command('menu','','menu hidden-menu','Меню')) +
-    '</header><div class="scroll"><div class="intro">'+(page==='video'?videoHeader():'')+'</div>' +
-    (state.loading === 'opening' ? '' : '<div class="sticky">' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>') +
+    '</header><div class="scroll"><div class="intro">'+(page==='video' && !sectionPending ? videoHeader() : '')+'</div>' +
+    (state.loading === 'opening' || sectionPending ? '' : '<div class="sticky">' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>') +
     (showRanges ? tabs(ranges,state.range,'range','pills ranges') : '') +
     '<div class="panes"><div class="body '+page+(state.loading?' loading-'+state.loading:'')+'">'+
     (state.loading?loader:pageContent())+'</div></div></div>';
@@ -535,6 +618,10 @@ function navigate(page, tab = 1, post = 0) {
   showRoute({page,tab,post},'forward');
 }
 
+function entryDelay(fraction) {
+  return Math.round(Math.min(15000,Math.max(0,Number(config.settings.loadingMs)||0))*fraction);
+}
+
 let finishTravel;
 function showRoute({page,tab,post,position = 0},direction) {
   clearTimeout(transition);
@@ -553,10 +640,23 @@ function showRoute({page,tab,post,position = 0},direction) {
     oldScroll.scrollTop = previousPosition;
     outgoing.querySelectorAll('video').forEach(player=>player.pause());
   }
-  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:false});
+  const delay = direction === 'forward' ? entryDelay(page === 'video' ? .22 : .19) : 0;
+  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:delay ? 'section' : false});
   render();
-  app.querySelector('.scroll').scrollTop = position;
-  revealMetrics(app.querySelector('.body'));
+  function showContent() {
+    app.querySelector('.scroll').scrollTop = position;
+    revealMetrics(app.querySelector('.body'));
+  }
+  if (delay) {
+    transition = setTimeout(()=>{
+      state.loading = false;
+      render();
+      showContent();
+      if (!reducedMotion.matches) {
+        app.querySelector('.scroll').animate([{opacity:0},{opacity:1}],{duration:160,easing:'ease-out'});
+      }
+    },delay);
+  } else showContent();
   if (!outgoing) return;
   const sign = direction==='forward' ? 1 : -1;
   const timing = {duration:310,easing:'cubic-bezier(.42,0,.24,1)'};
@@ -604,7 +704,7 @@ async function openOverlay(slot) {
   playerHistory = true;
   history.pushState({...history.state,player:true},'',location.href);
   const crop = slot==='back' ? config.settings.crop : config.settings.previewCrop;
-  try { await playMedia(slot,crop); }
+  try { await playMedia(slot,crop,entryDelay(.18)); }
   catch {
     if (playerHistory) history.back();
     info('Видео','Не удалось воспроизвести файл. Попробуйте выбрать MP4 (H.264).');
@@ -703,6 +803,9 @@ app.addEventListener('click', async event => {
       if (state[action]!==number) {
         const row = button.parentElement;
         const rowScroll = row.scrollLeft;
+        const previousButton = row.querySelector('.active');
+        const previousLeft = previousButton?.offsetLeft;
+        const previousWidth = previousButton?.offsetWidth;
         state[action]=number;
         if (action==='range') state.metric=0;
         const body = app.querySelector('.panes > .body');
@@ -718,6 +821,18 @@ app.addEventListener('click', async event => {
           group.querySelector('.active')?.classList.remove('active');
           selected.classList.add('active');
           group.scrollLeft=rowScroll;
+          if (group.classList.contains('pills')) {
+            if (previousButton && !reducedMotion.matches) {
+              selected.style.setProperty('--from-left',(previousLeft-selected.offsetLeft)+'px');
+              selected.style.setProperty('--from-width',previousWidth/selected.offsetWidth);
+              selected.classList.add('pill-entering');
+              selected.addEventListener('animationend',()=>selected.classList.remove('pill-entering'),{once:true});
+            }
+            const right = selected.offsetLeft+selected.offsetWidth;
+            if (right>rowScroll+group.clientWidth || right-selected.offsetWidth<rowScroll) {
+              group.scrollTo({left:right-selected.offsetWidth/2-group.clientWidth/2,behavior:reducedMotion.matches?'instant':'smooth'});
+            }
+          }
         }
         scroll.scrollTop=position;
         if (action==='range') revealMetrics(body);
@@ -756,7 +871,7 @@ app.addEventListener('input', event => {
 // Keep native vertical scrolling and horizontal carousels under the browser's control.
 let swipe;
 let suppressTapUntil = 0;
-const nestedPan = 'input,video,canvas,.tabs,.pills,.sort,.studio-gallery,.frame-preview';
+const nestedPan = 'input,video,canvas,.tabs,.pills,.sort,.studio-gallery,.offers,.frame-preview';
 app.addEventListener('touchstart', event => {
   if (swipe || state.loading || event.touches.length !== 1 || !event.target.closest('.panes') ||
       event.target.closest(nestedPan)) return;

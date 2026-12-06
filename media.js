@@ -85,7 +85,7 @@ function nextVideoFrame() {
   });
 }
 
-export async function playMedia(slot,crop) {
+export async function playMedia(slot,crop,delay = 0) {
   if (!library.has(slot)) await mediaReady;
   if (!library.has(slot) || !stage.hidden) return false;
   prepareMedia(slot);
@@ -102,6 +102,8 @@ export async function playMedia(slot,crop) {
   positionVideo(player,crop);
   if (player.currentTime > .015) player.currentTime = 0;
   try {
+    if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
+    if (attempt !== generation) return false;
     const frame = nextVideoFrame();
     await player.play();
     await frame;
