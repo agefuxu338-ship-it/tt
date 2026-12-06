@@ -225,10 +225,13 @@ function videoContent() {
 function videoHeader() {
   const {thumbnail,duration,posted,counters} = config.video;
   const selectedPost = state.post ? accountData().posts[state.post] : null;
+  const defaultCover = !selectedPost && thumbnail === initial.video.thumbnail && duration === initial.video.duration;
+  const poster = defaultCover ? './assets/video-reference.jpg' : selectedPost?.[3] ?? thumbnail;
+  const stamp = defaultCover ? '' : '<span>'+esc(duration)+'</span>';
   return '<div class="video-head">' +
-    command('clip',image(selectedPost?.[3] ?? thumbnail,'Превью видео')+'<span>'+esc(duration)+'</span>','video-cover','Воспроизвести видео') +
+    command('clip',image(poster,'Превью видео')+stamp,'video-cover','Воспроизвести видео') +
     caption('Опубликовано '+(selectedPost?.[2] ?? posted)) +
-    '<div class="counters">'+counters.map((n,i)=>'<div>'+icon(['play','heart','message-circle','corner-up-right','bookmark'][i])+
+    '<div class="counters">'+counters.map((n,i)=>'<div>'+image('./assets/counter-'+i+'.png','')+
       '<span>'+esc(n)+'</span></div>').join('')+'</div></div>';
 }
 

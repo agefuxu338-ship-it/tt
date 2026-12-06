@@ -117,16 +117,16 @@ h2 .info { margin-left: 4px; vertical-align: 1px; }
 .post-copy small { color: #777; margin-top: auto; font-size: 11px; }
 .rank { color: #888; flex: none; align-self: center; font-size: 14px; width: 13px; font-weight: 700; }
 .account h2:has(+ .sort) { font-size: 18px; margin-bottom: 11px; }
-.video-head { padding: 16px 14px 11px; text-align: center; }
+.video-head { padding: 19px 14px 14px; text-align: center; }
 .video-cover { width: 74px; height: 98px; position: relative; overflow: hidden; border-radius: 7px; display: block; margin: 0 auto 8px; }
 .video-cover img { width: 100%; height: 100%; object-fit: cover; }
-.video-cover:after { content: ''; position: absolute; inset: auto 0 0; height: 25px; background: linear-gradient(transparent,#000b); }
+.video-cover:has(span):after { content: ''; position: absolute; inset: auto 0 0; height: 25px; background: linear-gradient(transparent,#000b); }
 .video-cover span { display: block; z-index: 1; position: absolute; bottom: 3px; left: 0; right: 0; color: white; font-size: 13px; text-align: center; }
 .video-head .caption { color: #606060; }
 .counters { margin-top: 14px; display: grid; grid-template-columns: repeat(5,1fr); }
 .counters div { position: relative; display: flex; flex-direction: column; gap: 8px; align-items: center; font-size: 13px; color: #292929; }
 .counters div + div:before { content: ''; width: 1px; height: 18px; position: absolute; left: 0; top: 7px; background: #e0e0e0; }
-.counters img { opacity: .36; width: 17px; height: 17px; }
+.counters img { width: 20px; height: 20px; }
 .retention-copy { font-size: 13px; margin: 10px 0 5px; }
 .frame-preview { position: relative; width: 48%; margin: 16px auto 0; }
 .frame-preview > img { display: block; width: 100%; aspect-ratio: 151 / 242; object-fit: cover; border-radius: 2px; }
