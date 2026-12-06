@@ -68,9 +68,11 @@ const fieldLabels = {
   stats:['Название','Значение','Изменение'], offers:['Название','Описание','Кнопка'],
   metrics:['Название','Значение','Изменение','Сравнение','Точки графика','Подписи оси'],
   posts:['Название','Просмотры','Дата','Превью'], types:['Слева','Справа','Процент'],
+  recommendations:['Название','Лайки','Автор','Превью','Аватар'],
   counters:['Просмотры','Лайки','Комментарии','Репосты','Сохранения'],
 };
 const rowDefaults = {posts:['Новая публикация','0','','./assets/video.jpg'],traffic:['Источник',0],
+  recommendations:['Новая рекомендация','0','','./assets/video.jpg',''],
   queries:['Запрос',0],comments:['Фраза',1],gender:['Группа',0],age:['Возраст',0],places:['Место',0]};
 const imageFields = new Set(['thumbnail','retentionImage','likesImage']);
 const pathParts = path => path.split('.');
@@ -99,7 +101,7 @@ function fields(group,key,label) {
   const rows = val.map((row,i)=>{
     if (!Array.isArray(row)) return input(path+'.'+i,fieldLabels[key]?.[i] ?? label+' '+(i+1),row,typeof row);
     const cells = row.map((item,j)=>input(path+'.'+i+'.'+j,fieldLabels[key]?.[j] ?? (j?'Значение':'Название'),item,
-      key==='posts' && j===3 ? 'image' : key==='metrics' && j===4 ? 'points' :
+      ((key==='posts' && j===3) || (key==='recommendations' && j>=3)) ? 'image' : key==='metrics' && j===4 ? 'points' :
         key==='metrics' && j===5 ? 'labels' : typeof item)).join('');
     return '<div class="edit-row">'+cells+
       (rowDefaults[key]?'<button type="button" class="quiet" data-remove="'+path+'" data-index="'+i+'">Удалить строку</button>':'')+'</div>';

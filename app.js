@@ -28,13 +28,13 @@ export function setConfig(next, persist = true) {
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 })[char]);
-const icon = (name, label = '') => '<img class="icon" alt="' + esc(label) + '" src="./assets/' + name + '.svg">';
-const arrow = () => icon('chevron-right');
+const icon = (name, format = 'png') => '<img class="icon" alt="" src="./assets/' + name + '.' + format + '">';
+const arrow = () => icon('studio-chevron');
 const command = (action, text, cls = '', label = '') =>
   '<button type="button" class="' + cls + '" data-action="' + esc(action) + '"' +
   (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + text + '</button>';
 const image = (src, alt, cls = '') => '<img class="' + cls + '" src="' + esc(src) + '" alt="' + esc(alt) + '">';
-const heading = (name, info = true) => '<h2>' + esc(name) + (info ? command('info:' + name, icon('info'), 'info', 'О разделе «' + name + '»') : '') + '</h2>';
+const heading = (name, info = true) => '<h2>' + esc(name) + (info ? command('info:' + name, icon('analytics-info'), 'info', 'О разделе «' + name + '»') : '') + '</h2>';
 const card = (name, body, info = true) => '<section class="card">' + heading(name, info) + body + '</section>';
 const tabs = (names, current, action, cls = 'tabs') =>
   '<div class="' + cls + '" role="group">' + names.map((name, i) => command(action + ':' + i, esc(name), i === current ? 'active' : '')).join('') + '</div>';
@@ -112,7 +112,7 @@ function metrics(group) {
   const account = state.page === 'account';
   const grid = options.map(([name, value, delta, comparison], i) => command('metric:'+i,
     '<span class="metric-name">' + esc(name) + '</span><strong>' + esc(value) + '</strong>' +
-    (account ? '<span class="change">' + (delta ? '<b>' + icon('circle-arrow-up') + ' ' + esc(delta) + '</b> ' : '') +
+    (account ? '<span class="change">' + (delta ? '<b>' + icon('analytics-up') + ' ' + esc(delta) + '</b> ' : '') +
       esc(comparison ? (delta ? '('+comparison+')' : comparison) : '−') + '</span>' : ''),
     'metric' + (i === state.metric ? ' selected' : '')
   )).join('');
@@ -144,15 +144,15 @@ function studio() {
   const {stats, offers, tools} = config.studio;
   if (state.studio) return card('Трансляция', caption('Начните трансляцию и отслеживайте её результаты.'), false);
   const statRows = stats.map(([label,value,delta]) => '<div><span>' + esc(label) + '</span><strong>' + esc(value) +
-    '</strong><small>▴ ' + esc(delta) + ' <em>7 дн.</em></small></div>').join('');
+    '</strong><small>' + icon('studio-trend') + esc(delta) + ' <em>7 дн.</em></small></div>').join('');
   const toolsHTML = tools.map((label,i) => command('info:'+label,
-    '<span>' + icon(['music','store','gamepad-2','video'][i]) + '</span>' + esc(label),'shortcut')).join('');
+    '<span>' + icon('studio-tool-' + i) + '</span>' + esc(label),'shortcut')).join('');
   return '<div class="studio-content"><section class="card">' +
     command('nav:account:1','<strong>Статистика</strong>' + arrow(),'standalone card-link') +
     command('nav:account:1',statRows,'stats') + '</section>' +
     '<section class="card">' + command('info:Монетизация','<strong>Монетизация</strong>' + arrow(),'standalone card-link') +
     '<div class="offers">' + offers.map(([label,description,cta],i) =>
-      command('info:'+label, icon(i ? 'rocket' : 'gift') + '<strong>' + esc(label) + '</strong><span>' +
+      command('info:'+label, icon(i ? 'studio-offer-rocket' : 'studio-offer-gift') + '<strong>' + esc(label) + '</strong><span>' +
         esc(description) + '</span><b>' + esc(cta) + '</b>','offer')).join('') + '</div>' +
     '<div class="shortcuts">' + toolsHTML + '</div>' +
     command('info:Монетизация','Больше возможностей для зарабо…','earn') + '</section>' +
@@ -177,6 +177,19 @@ function content() {
 }
 
 function inspiration() {
+  if (state.page === 'video') {
+    const items = config.video.recommendations.map(([name,likes,author,src,avatar],i) =>
+      command('info:'+name, '<span class="recommendation-rank">' +
+        (i < 3 ? icon('inspiration-rank-'+i) : (i+1)) + '</span>' +
+        image(src,'','recommendation-cover') +
+        '<span class="recommendation-copy"><b>'+esc(name)+'</b><span>'+icon('inspiration-heart')+' '+esc(likes)+'</span>' +
+        (author?'<span class="recommendation-author">'+(avatar?image(avatar,''):'')+esc(author)+'</span>':'')+'</span>',
+        'recommendation')).join('');
+    return '<section class="card video-inspiration">'+heading('Творческое вдохновение',false)+caption('Найдите свежую идею!')+
+      tabs(['Популярные публикации','Похожие публикации'],state.inspire,'inspire','pills studio-pills')+
+      caption('Публикуйте видео, похожие на эти, чтобы заработать популярность.')+
+      '<div class="recommendations">'+items+'</div></section>';
+  }
   return card('Творческое вдохновение',caption('Найдите свежие идеи') +
     tabs(['Популярные публикации','Последние публикации'],state.inspire,'inspire','pills') +
     caption('Публикуйте видео, похожие на эти, чтобы заработать популярность.') +
@@ -192,7 +205,7 @@ function viewers(data) {
   const colors = ['#0076d7','#7fbae6','#c9e0f6'];
   const gender = data.gender.map(([label,amount],i) => '<div class="row-label"><span><i style="background:'+
     colors[i%colors.length]+'"></i> '+esc(label)+'</span><span>'+clamp(amount)+'%</span></div>').join('');
-  return card('Всего зрителей','<strong class="big">'+esc(data.viewers)+'</strong><p class="change"><b>'+icon('circle-arrow-up')+' '+
+  return card('Всего зрителей','<strong class="big">'+esc(data.viewers)+'</strong><p class="change"><b>'+icon('analytics-up')+' '+
     esc(data.viewersChange)+'</b>  (в сравнении со вчерашним днем)</p>') +
     card('Типы зрителей',halves) +
     card('Пол','<canvas class="gender" data-gender="'+esc(JSON.stringify(data.gender.map(x=>Number(x[1]))))+
@@ -203,7 +216,7 @@ function viewers(data) {
 function miniVideo(data, mode) {
   const retention = mode === 'retention';
   return '<div class="frame-preview">' + image(retention ? data.retentionImage : data.likesImage,'Кадр из видео') +
-    (!retention ? command('clip',data.likesImage === initial.video.likesImage ? '' : icon('play'),'play-clip','Воспроизвести видео') : '') +
+    (!retention ? command('clip',data.likesImage === initial.video.likesImage ? '' : icon('play', 'svg'),'play-clip','Воспроизвести видео') : '') +
     '</div>' + chart(retention ? data.retentionPoints : data.likesPoints,['100%','50%'],['',''],'mini-chart') +
     '<input class="scrub" type="range" min="0" max="113" value="'+(retention?113:0)+'" aria-label="Позиция видео">' +
     '<div class="row-label times"><span>'+ (retention ? '01:53 (0%)' : '00:00 (85%)') +'</span><span>01:53</span></div>';
@@ -270,9 +283,9 @@ export function render({keepScroll = false} = {}) {
   const primaryTabs = studioPage ? ['Инструменты','Трансляция'] : accountPage ? accountTabs : videoTabs;
   const clock = new Intl.DateTimeFormat('ru',{hour:'2-digit',minute:'2-digit'}).format(new Date());
   app.innerHTML = (config.settings.statusBar ? '<div class="status-bar">'+clock+'</div>' : '') +
-    '<header class="toolbar">' + command('back',icon(studioPage?'chevron-left':'arrow-left'),'back','Назад') +
+    '<header class="toolbar">' + command('back',icon(studioPage?'studio-back':'analytics-back'),'back','Назад') +
     '<h1>'+esc(config[page].title)+'</h1>' +
-    (studioPage ? command('menu',icon('settings'),'menu','Меню') : command('menu','','menu hidden-menu','Меню')) +
+    (studioPage ? command('menu',icon('studio-settings'),'menu','Меню') : command('menu','','menu hidden-menu','Меню')) +
     '</header><div class="scroll"><div class="intro">'+(page==='video'?videoHeader():'')+'</div>' +
     '<div class="sticky">' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>' +
     (showRanges ? tabs(ranges,state.range,'range','pills ranges') : '') +

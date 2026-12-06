@@ -4,7 +4,7 @@ export const initial = {
     stats: [['Просмотры публикаций', '2070', '21%'], ['итогового подписчика', '5', '1%'], ['Лайки', '56', '2%']],
     offers: [
       ['Награды из эфиров', 'Начните трансляцию, получайте Подарки …', 'См. сведения'],
-      ['Суперподписка', 'Наладьте более тесную связь со зрителями с помощью…', 'Подробнее'],
+      ['Суперподписка', 'Наладьте более тесную связь со зрителями с помощ…', 'Подробнее'],
     ],
     tools: ['Работа с Исполнителями', 'TikTok Shop for Seller', 'Программа игровых поощрений', 'Программа поощрений за эфиры'],
   },
@@ -37,6 +37,12 @@ export const initial = {
     posted: '3 июл 2026, 17:03',
     updated: '04.12.2026.',
     counters: ['306K','8,103','110','383','1,188'],
+    recommendations: [
+      ['Date night chocolate 🍫 💔 #datenight #chocolate #datenig…', '3.1M', 'SpicyMoustache', './assets/inspiration-cover-0.png', './assets/inspiration-avatar-0.png'],
+      ['it is a clear violation of SUS Law 13　 #football #var #funny #sports', '3M', 'Matty FC', './assets/inspiration-cover-1.png', './assets/inspiration-avatar-1.png'],
+      ['Ep. 701 - Career Ladder 🪜 His job would get him EXPELLED at sch…', '1.2M', 'Max Klymenko', './assets/inspiration-cover-2.png', './assets/inspiration-avatar-2.png'],
+      ['E is for…', '1.6M', '', './assets/inspiration-cover-3.png', ''],
+    ],
     metrics: [
       ['Просмотры видео','306K','','',[8100,165,170,191,450,5600,17100],['19K','13K','6,565']],
       ['Общее время просмотра','3153 ч.:55 мин.','','',[39,0,0,0,2,35,183],['192.97','128.64','64.32','0.00']],
@@ -71,5 +77,5 @@ export const ranges = ['7 дней','28 дней','60 дней','365 дней','
 export const editableGroups = {
   studio: ['Главный экран', [['title','Название'],['stats','Статистика'],['offers','Монетизация'],['tools','Инструменты']]],
   account: ['Аналитика аккаунта', [['title','Название'],['period','Даты'],['metrics','Основные метрики и графики'],['traffic','Источники трафика'],['queries','Поисковые запросы'],['posts','Публикации']]],
-  video: ['Анализ видео', [['title','Название'],['thumbnail','Превью видео'],['duration','Длительность'],['posted','Опубликовано'],['updated','Обновлено'],['counters','Счётчики под превью'],['metrics','Основные метрики и графики'],['retention','Удержание'],['retentionImage','Кадр удержания'],['retentionPoints','График удержания'],['likesImage','Кадр в разделе лайков'],['likesPoints','График лайков'],['highlightedAt','Пик лайков'],['traffic','Источники трафика'],['queries','Поисковые запросы'],['viewers','Всего зрителей'],['viewersChange','Изменение'],['types','Типы зрителей'],['gender','Пол'],['age','Возраст'],['places','Места'],['comments','Слова в комментариях']]],
+  video: ['Анализ видео', [['title','Название'],['thumbnail','Превью видео'],['duration','Длительность'],['posted','Опубликовано'],['updated','Обновлено'],['counters','Счётчики под превью'],['metrics','Основные метрики и графики'],['retention','Удержание'],['retentionImage','Кадр удержания'],['retentionPoints','График удержания'],['likesImage','Кадр в разделе лайков'],['likesPoints','График лайков'],['highlightedAt','Пик лайков'],['traffic','Источники трафика'],['queries','Поисковые запросы'],['viewers','Всего зрителей'],['viewersChange','Изменение'],['types','Типы зрителей'],['gender','Пол'],['age','Возраст'],['places','Места'],['comments','Слова в комментариях'],['recommendations','Творческое вдохновение']]],
 };
