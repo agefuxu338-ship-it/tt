@@ -1,10 +1,11 @@
 import { config, esc, render, setConfig } from './app.js';
 import { editableGroups, initial, ranges } from './data.js';
-import { getMedia, mediaReady, positionVideo, saveMedia } from './media.js';
+import { getMedia, mediaReady, positionPresentation, positionVideo, saveMedia } from './media.js';
 
 const mediaFields = [
   ['back','Видео по стрелке «Назад»','crop','videoName'],
   ['preview','Видео по нажатию на обложку','previewCrop','previewName'],
+  ['presentation','Непрерывный показ','presentationCrop','presentationName'],
   ['inline','Видео в графиках удержания и лайков','inlineCrop','inlineName'],
 ];
 let draft;
@@ -81,6 +82,7 @@ function editorBody(openGroups = [], openLists = []) {
         '<p class="caption" data-video-name>'+esc(getMedia(slot)?.name || 'Видео не выбрано')+'</p>'+
         '<label>Срез сверху в пикселях исходного видео<input type="number" min="0" step="1" data-path="settings.'+crop+'" data-kind="number" value="'+
         esc(draft.settings[crop])+'"></label><div class="crop-preview" hidden><video playsinline muted preload="metadata"></video></div>'+
+        (slot==='presentation' ? '<p class="caption">Ролик идёт без звука. После возврата показ учитывает время, прошедшее в фоне.</p><button type="button" class="sheet-done" data-present>Сохранить и запустить</button>' : '')+
         '<button type="button" class="quiet" data-delete-video="'+slot+'">Удалить локальное видео</button></details>';
     }).join('')+
     '<details class="edit-group" data-group="view"'+(openGroups.includes('view')?' open':'')+'><summary>Интерфейс</summary>'+
@@ -107,7 +109,12 @@ function refreshPreview(slot) {
   if (!media) return;
   const item = preview.querySelector('video');
   const [, , crop] = mediaFields.find(([key])=>key===slot);
-  const update = () => positionVideo(item,draft.settings[crop]);
+  const update = () => {
+    if (slot==='presentation') {
+      preview.style.aspectRatio = innerWidth+' / '+innerHeight;
+      positionPresentation(item,draft.settings[crop]);
+    } else positionVideo(item,draft.settings[crop]);
+  };
   if (item.src !== media.url) {
     item.src = media.url;
     item.addEventListener('loadedmetadata',update,{once:true});
@@ -211,7 +218,13 @@ export function openEditor(dialog) {
     const button=event.target.closest('button');
     if (!button) return;
     try {
-      if (button.hasAttribute('data-save')) {
+      if (button.hasAttribute('data-present')) {
+        await mediaReady;
+        if (!getMedia('presentation')) { status('Сначала выберите видео для показа.'); return; }
+        setConfig(validate(draft));
+        dialog.close();
+        document.dispatchEvent(new Event('tt-present'));
+      } else if (button.hasAttribute('data-save')) {
         setConfig(validate(draft)); dialog.close(); render({keepScroll:true});
       } else if (button.hasAttribute('data-export')) {
         const exported={format:'tt-studio-config',version:1,data:validate(draft)};

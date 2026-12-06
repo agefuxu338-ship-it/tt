@@ -1,3 +1,4 @@
+import { startPresentation, stopPresentation, restorePresentation } from './presentation.js';
 import { initial, accountTabs, videoTabs, ranges } from './data.js';
 import { openEditor } from './editor.js';
 import { closeMedia, getMedia, mediaReady, playMedia, positionVideo, prepareMedia } from './media.js';
@@ -110,15 +111,122 @@ const lettering = {
   },
 };
 
+const analyticsInk = {
+  "row": {
+    "Россия": [41.333, 9.667, 0],
+    "Украина": [51.333, 12.0, 12],
+    "Беларусь": [56.0, 12.0, 26],
+    "Соединенные Штаты": [128.0, 11.0, 40],
+    "Казахстан": [60.333, 9.667, 53],
+    "Германия": [58.333, 12.0, 65],
+    "Соединенное Королевство": [165.667, 12.0, 79],
+    "Польша": [46.667, 9.667, 93],
+    "Литва": [36.333, 9.667, 105],
+    "Латвия": [42.667, 9.667, 117],
+    "Другое": [44.667, 12.0, 156],
+    "Для вас": [47.333, 11.0, 143],
+    "Поиск": [36.667, 9.667, 170],
+    "Личный профиль": [105.333, 12.667, 182],
+    "Подписки": [59.0, 11.0, 197],
+    "Звук": [28.0, 12.0, 210],
+    "чернобыль": [67.333, 12.667, 224],
+    "припять": [48.667, 9.667, 239],
+    "монстры припяти": [107.333, 9.667, 251],
+    "чернобыль сейчас 2026": [148.0, 12.667, 263],
+    "припять город чернобыль": [159.667, 12.667, 278],
+    "18 - 24": [41.0, 9.667, 293],
+    "25 - 34": [43.333, 9.667, 305],
+    "35 - 44": [44.0, 9.667, 317],
+    "45 - 54": [43.667, 9.667, 329],
+    "55+": [22.667, 9.667, 341],
+    "это судьба": [65.333, 12.667, 353],
+    "это просто": [66.333, 9.667, 368],
+    "час ночи": [52.667, 7.333, 380],
+    "Новые зрители": [92.333, 12.0, 963],
+    "Вернувшиеся зрители": [136.0, 12.0, 977],
+    "Не подписчики": [92.0, 11.0, 991],
+    "Подписчики": [73.667, 11.0, 1004]
+  },
+  "legend": {
+    "Мужской": [57.667, 12.667, 390],
+    "Женский": [57.333, 10.333, 405],
+    "Другое": [45.667, 12.0, 418]
+  },
+  "heading": {
+    "Места": [47.667, 11.333, 432],
+    "Всего зрителей": [122.0, 15.667, 446],
+    "Типы зрителей": [119.0, 15.667, 464],
+    "Пол": [28.667, 11.667, 482],
+    "Возраст": [63.333, 14.333, 496],
+    "Поисковые запросы": [160.333, 14.667, 513],
+    "Самые частые слова в комментариях": [178.0, 35.0, 530],
+    "Лайки": [49.333, 12.667, 567],
+    "Хотите больше трафика?": [174.667, 13.333, 582],
+    "Другие": [57.333, 14.333, 598]
+  },
+  "caption": {
+    "Другие — это зрители, чьи местоположения были недоступны или не вошли в топ-10.": [311.333, 35.667, 615],
+    "Сейчас у всех поисковых запросов низкий трафик. Данные появятся, когда хотя бы у 1 запроса будет достаточно трафика.": [300.333, 43.0, 653],
+    "Используйте функцию продвижения, чтобы увеличить просмотры.": [270.0, 29.667, 698],
+    "Опубликовано 3 июл 2026, 17:03": [188.333, 11.667, 730],
+    "Большинство зрителей поставили лайк этому видео на отметке 0:00. Узнайте, какой момент понравился зрителям.": [290.667, 46.0, 744]
+  },
+  "tab": {
+    "Вовлеченность": [101.0, 10.0, 792]
+  },
+  "rank": {
+    "Больше всего просмотров": [167.667, 12.0, 804]
+  },
+  "post": {
+    "Припять — место, где история\nзамерла в апреле. Город, кото…": [215.333, 29.667, 818],
+    "tg: lord_tre_putin #история\n#ссср #рок #историяизжизни…": [213.667, 30.333, 850],
+    "Виктор Цой — человек,\nставший голосом целого поко…": [212.667, 29.667, 883],
+    "Припять 1986 год СССР #lordtreputin #припять #ссср …": [210.0, 30.0, 915],
+    "tg: lord_tre_putin #lordtreputin": [198.0, 13.333, 947]
+  },
+  "figure": {
+    "306K": [47.333, 15.0, 1017],
+    "26.7 с.": [60.667, 15.0, 1034],
+    "25.11%": [66.333, 15.0, 1051],
+    "870": [33.0, 15.0, 1068],
+    "306.1K": [70.333, 16.333, 1085]
+  },
+  "amount": {
+    "25.0%": [38.333, 9.667, 1104],
+    "22.9%": [38.0, 9.667, 1116],
+    "7.4%": [29.0, 9.667, 1128],
+    "6.4%": [31.0, 9.667, 1140],
+    "5.6%": [30.667, 9.667, 1152],
+    "5.0%": [30.667, 9.667, 1164],
+    "3.5%": [30.667, 9.667, 1176],
+    "2.3%": [31.0, 9.667, 1188],
+    "2.2%": [30.667, 9.667, 1200],
+    "2.0%": [30.667, 9.667, 1212],
+    "17.7%": [33.0, 9.667, 1224],
+    "75.8%": [38.0, 9.667, 1236],
+    "12.4%": [37.333, 9.667, 1248],
+    "11.1%": [31.0, 9.667, 1260],
+    "0.7%": [29.333, 9.667, 1272],
+    "0.0%": [30.333, 9.667, 1284],
+    "7.0%": [28.333, 9.667, 1296],
+    "6.3%": [30.667, 9.667, 1308],
+    "6.1%": [27.333, 9.667, 1320],
+    "3.1%": [27.667, 9.667, 1332],
+    "3.0%": [30.667, 9.667, 1344],
+    "24.9%": [37.667, 9.667, 1356]
+  }
+};
+
 function labelInk(role, text) {
-  const size = lettering[role]?.[text];
+  const analytics = analyticsInk[role]?.[text];
+  const size = analytics ?? lettering[role]?.[text];
   if (!Array.isArray(size)) return esc(text);
   const [width,height,offset] = size;
-  return '<i class="native-label" style="--ink-w:'+width+'px;--ink-h:'+height+'px;--ink-y:-'+offset+'px">'+esc(text)+'</i>';
+  return '<i class="native-label'+(analytics?' analytics-ink':'')+'" style="--ink-w:'+width+'px;--ink-h:'+height+'px;--ink-y:-'+offset+'px">'+esc(text)+'</i>';
 }
 const heading = (name, info = true) => '<h2>' + labelInk('heading',name) + (info ? command('info:' + name, icon('analytics-info'), 'info', 'О разделе «' + name + '»') : '') + '</h2>';
 const card = (name, body, info = true) => '<section class="card">' + heading(name, info) + body + '</section>';
-const tabLettering = {tab:'tab',range:'period',inspire:'pill'};
+const tabLettering = {tab:'tab',range:'period',inspire:'pill',rank:'rank'};
 const tabs = (names, current, action, cls = 'tabs') =>
   '<div class="' + cls + '" role="group">' + names.map((name, i) =>
     command(action + ':' + i, labelInk(tabLettering[action],name)+(action==='tab' && i===current?'<span class="tab-indicator"></span>':''), i === current ? 'active' : '')
@@ -287,7 +395,7 @@ function metrics(group) {
   const current = options[state.metric] ?? options[0];
   const account = state.page === 'account';
   const grid = options.map(([name, value, delta, comparison], i) => command('metric:'+i,
-    '<span class="metric-name">' + labelInk('metric',name) + '</span><strong>' + esc(value) + '</strong>' +
+    '<span class="metric-name">' + labelInk('metric',name) + '</span><strong>' + (account ? esc(value) : labelInk('figure',value)) + '</strong>' +
     (account ? '<span class="change">' + (delta ? '<b>' + icon('analytics-up') + ' ' + esc(delta) + '</b> ' : '') +
       '<span class="comparison">' + esc(comparison ? (delta ? '('+comparison+')' : comparison) : '−') + '</span></span>' : ''),
     'metric' + (i === state.metric ? ' selected' : '')
@@ -327,8 +435,8 @@ function selectMetric(index, button) {
 function horizontal(rows, mode = 'percent') {
   return '<div class="rows">' + rows.map(([label, amount]) => {
     const details = mode==='places' && ['Другие','Другое','Соединенные Штаты'].includes(label);
-    const line = '<span class="row-label"><span>' + esc(label) + '</span><span>' +
-      (mode === 'count' ? esc(amount) + icon('row-chevron') : (mode==='age'?esc(amount)+'%':percent(amount)) + (details?icon('row-chevron'):'')) +
+    const line = '<span class="row-label"><span>' + labelInk('row',label) + '</span><span>' +
+      (mode === 'count' ? esc(amount) + icon('row-chevron') : (mode==='age'?esc(amount)+'%':labelInk('amount',percent(amount))) + (details?icon('row-chevron'):'')) +
       '</span></span><span class="track"><i style="width:' + (mode === 'count' ? (amount > 0 ? 100 : 0) : clamp(amount)) + '%"></i></span>';
     if (details) return command('location:'+label,line,'bar-row location-row');
     return mode === 'count' ? command('info:' + label,line,'bar-row') : '<div class="bar-row">' + line + '</div>';
@@ -338,7 +446,7 @@ function horizontal(rows, mode = 'percent') {
 const sourceCards = (data) => card(state.page === 'video' ? 'Источники трафика' : 'Источник трафика', horizontal(data.traffic)) +
   card('Поисковые запросы', data.queries.length ? horizontal(data.queries) :
     caption('Сейчас у всех поисковых запросов низкий трафик. Данные появятся, когда хотя бы у 1 запроса будет достаточно трафика.')) +
-  '<section class="card">' + command('info:Хотите больше трафика?', '<b>Хотите больше трафика?</b>' + arrow() +
+  '<section class="card">' + command('info:Хотите больше трафика?', '<b>'+labelInk('heading','Хотите больше трафика?')+'</b>' + arrow() +
     caption('Используйте функцию продвижения, чтобы увеличить просмотры.'), 'standalone') + '</section>';
 
 function studioStats() {
@@ -383,7 +491,7 @@ function content() {
   if (state.rank === 1) entries.sort((a,b)=>b.i-a.i);
   const list = entries.map(({post:[name,views,date,src],i},rank) =>
     command('post:'+i, '<span class="rank">' + (rank+1) + '</span>' + image(src,'Превью публикации') +
-      '<span class="post-copy"><b>' + esc(name) + '</b><span>Просмотров за послед. ' + esc(ranges[state.range]) +
+      '<span class="post-copy"><b>' + labelInk('post',name) + '</b><span>Просмотров за послед. ' + esc(ranges[state.range]) +
       ': ' + esc(views) + '</span><small>Опубликовано ' + esc(date) + '</small></span>','post')).join('');
   return card('Ваши лучшие публикации',
     tabs(['Больше всего просмотров','Больше всего новых зрителей','Больше всего лайков'],state.rank,'rank','sort') + list);
@@ -414,11 +522,14 @@ function viewers(data) {
   const halves = data.types.map(([left,right,amount]) =>
     '<div class="split"><span class="row-label"><span>'+clamp(amount)+'%</span><span>'+(100-clamp(amount))+
     '%</span></span><span class="track"><i style="width:'+clamp(amount)+'%"></i></span><span class="row-label"><span>'+
-    esc(left)+'</span><span>'+esc(right)+'</span></span></div>').join('');
+    labelInk('row',left)+'</span><span>'+labelInk('row',right)+'</span></span></div>').join('');
   const colors = ['#0076d7','#7fbae6','#c9e0f6'];
-  const gender = data.gender.map(([label,amount],i) => '<div class="row-label"><span><i style="background:'+
-    colors[i%colors.length]+'"></i> '+esc(label)+'</span><span>'+clamp(amount)+'%</span></div>').join('');
-  return card('Всего зрителей','<strong class="big">'+esc(data.viewers)+'</strong><p class="change"><b>'+icon('analytics-up')+' '+
+  const gender = data.gender.map(([label,amount],i)=>{
+    const other = label==='Другое';
+    const row = '<span><i class="gender-dot" style="background:'+colors[i%colors.length]+'"></i>'+labelInk('legend',label)+'</span><span>'+clamp(amount)+'%'+(other?icon('row-chevron'):'')+'</span>';
+    return other ? command('info:Другое',row,'row-label') : '<div class="row-label">'+row+'</div>';
+  }).join('');
+  return card('Всего зрителей','<strong class="big">'+labelInk('figure',data.viewers)+'</strong><p class="change"><b>'+icon('analytics-up')+' '+
     esc(data.viewersChange)+'</b>  (в сравнении со вчерашним днем)</p>') +
     card('Типы зрителей',halves) +
     card('Пол','<canvas class="gender" data-gender="'+esc(JSON.stringify(data.gender.map(x=>Number(x[1]))))+
@@ -455,9 +566,8 @@ function videoContent() {
 function videoHeader() {
   const {thumbnail,duration,posted,counters} = config.video;
   const selectedPost = state.post ? accountData().posts[state.post] : null;
-  const defaultCover = !selectedPost && thumbnail === initial.video.thumbnail && duration === initial.video.duration;
-  const poster = defaultCover ? './assets/video-reference.jpg' : selectedPost?.[3] ?? thumbnail;
-  const stamp = defaultCover ? '' : '<span>'+esc(duration)+'</span>';
+  const poster = selectedPost?.[3] ?? thumbnail;
+  const stamp = duration ? '<span>'+esc(duration)+'</span>' : '';
   return '<div class="video-head">' +
     command('clip',image(poster,'Превью видео')+stamp,'video-cover','Воспроизвести видео') +
     caption('Опубликовано '+(selectedPost?.[2] ?? posted)) +
@@ -537,7 +647,9 @@ function bindGraphics(root) {
 
 function positionTab(button,smooth) {
   const row = button.parentElement;
-  const left = state[state.page] < 2 ? 0 : button.offsetLeft + button.offsetWidth/2 - row.clientWidth/2;
+  const scale = row.getBoundingClientRect().width/row.clientWidth;
+  const offset = (button.getBoundingClientRect().left-row.getBoundingClientRect().left)/scale + row.scrollLeft;
+  const left = state[state.page] < 2 ? 0 : offset + button.offsetWidth/2 - row.clientWidth/2;
   row.scrollTo({left,behavior:smooth && !reducedMotion.matches?'smooth':'instant'});
 }
 
@@ -783,7 +895,7 @@ async function toggleInline(button) {
 
 function info(text, description = '') {
   sheet.className = 'info-sheet';
-  sheet.innerHTML = '<header><h2>'+esc(text)+'</h2><button data-close aria-label="Закрыть">'+icon('sheet-close')+'</button></header>'+
+  sheet.innerHTML = '<header><h2>'+labelInk('heading',text)+'</h2><button data-close aria-label="Закрыть">'+icon('sheet-close')+'</button></header>'+
     (description ? caption(description) : '')+'<button class="sheet-done" data-close>Понятно</button>';
   if (!sheet.open) sheet.showModal();
 }
@@ -958,8 +1070,39 @@ app.addEventListener('click',event=>{
 sheet.addEventListener('click', event => {
   if (event.target.closest('[data-close]') || event.target === sheet) sheet.close();
 });
+let presenting = false;
+document.addEventListener('tt-present',()=>{
+  if (presenting) return;
+  clearTimeout(transition);
+  const marker = {...history.state,presentation:true};
+  if (history.state?.afterPresentation) history.replaceState(marker,'',location.href);
+  else history.pushState(marker,'',location.href);
+  presenting = true;
+  startPresentation(config.settings.presentationCrop);
+});
+function endPresentation(error = false) {
+  if (!presenting) return;
+  presenting = false;
+  stopPresentation();
+  Object.assign(state,{page:'studio',studio:0,loading:false});
+  history.replaceState({page:'studio',tab:0,post:0,afterPresentation:true},'',location.pathname+location.search);
+  if (error) {
+    render();
+    info('Непрерывный показ','Не удалось открыть видео. Выберите другой файл в настройках.');
+  } else openStudio();
+}
+document.addEventListener('tt-presentation-end',()=>endPresentation());
+document.addEventListener('tt-presentation-error',()=>endPresentation(true));
 document.addEventListener('tt-video-close',()=>{ if (playerHistory) history.back(); });
 window.addEventListener('popstate', event => {
+  if (presenting) {
+    presenting = false;
+    stopPresentation();
+    const previous = event.state ?? {page:'studio',tab:0,post:0};
+    Object.assign(state,{page:previous.page,[previous.page]:previous.tab,post:previous.post,loading:false});
+    render({keepScroll:true});
+    return;
+  }
   closeMedia();
   if (playerHistory) { playerHistory=false; return; }
   const previous = event.state ?? {page:'studio',tab:0,post:0};
@@ -972,8 +1115,11 @@ window.addEventListener('resize',()=>{
   lastWidth=innerWidth;
   if (document.querySelector('#video-stage').hidden) render({keepScroll:true});
 });
-history.replaceState({page:'studio',tab:0,post:0},'',location.pathname+location.search);
-openStudio();
+presenting = restorePresentation();
+if (!presenting) {
+  history.replaceState({page:'studio',tab:0,post:0},'',location.pathname+location.search);
+  openStudio();
+}
 
 if ('serviceWorker' in navigator && !import.meta.env?.DEV) {
   window.addEventListener('load',()=>{

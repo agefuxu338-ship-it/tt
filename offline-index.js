@@ -1,9 +1,10 @@
 self.studioShell = {
-  "version": "78e927143dbe970264af",
+  "version": "e7691a613174d0db3747",
   "files": [
     "app.js",
     "assets/analytics-back.png",
     "assets/analytics-info.png",
+    "assets/analytics-lettering.png",
     "assets/analytics-up.png",
     "assets/arrow-left.svg",
     "assets/bookmark.svg",
@@ -106,6 +107,7 @@ self.studioShell = {
     "index.html",
     "manifest.webmanifest",
     "media.js",
+    "presentation.js",
     "style.css"
   ]
 };

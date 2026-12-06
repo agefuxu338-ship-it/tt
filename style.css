@@ -352,3 +352,51 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .shortcut .native-label { margin-inline: auto; }
 .offer strong:has(.native-label), .offer span:has(.native-label) { display: block; line-height: 0; overflow: visible; }
 .offer strong .native-label, .offer span .native-label { display: block; margin-top: 3px; }
+
+#presentation { position: fixed; inset: 0; z-index: 110; overflow: hidden; background: #101010; }
+#presentation video { display: block; width: 100%; height: auto; pointer-events: none; }
+[data-present] { margin: 8px 0; }
+.analytics-ink { mask-image: url('./assets/analytics-lettering.png'); mask-size: 311.333333px auto; }
+.tabs:not(.studio-tabs)::after { content: ''; flex: 0 0 15px; }
+.account .track, .video .rows .track { height: 9px; border-radius: 2px; }
+.account .rows .bar-row, .video .rows .bar-row { margin-bottom: 16px; }
+.account .rows .bar-row:last-child, .video .rows .bar-row:last-child { margin-bottom: 0; }
+.row-label { align-items: center; }
+.row-label > :last-child { font-weight: 525; }
+.row-label .native-label { vertical-align: -1px; }
+.card:has(.split) { padding-bottom: 17px; }
+.split { margin-top: 15px; }
+.split + .split { margin-top: 21px; }
+.split .track { height: 9px; border-radius: 2px; margin: 5px 0; }
+.split .track i { border-radius: inherit; }
+.split .track i:not([style="width:100%"]) { border-right: 2px solid white; }
+.gender { margin: 14px auto 9px; }
+.gender-legend .row-label { margin: 0; height: 40px; width: 100%; }
+.gender-legend .row-label + .row-label { border-top: 1px solid #f1f1f1; }
+.gender-legend .gender-dot { margin-right: 11px; }
+.gender-legend .native-label { width: var(--ink-w); height: var(--ink-h); border-radius: 0; }
+.card:has(.gender) { padding-bottom: 12px; }
+.video .card:has(.big) { padding: 14px 14px 13px; }
+.big { font-size: 22px; line-height: 26px; }
+.big + .change { margin-top: 1px; line-height: 16px; }
+.video .card:has(.bar-row[data-action^="info:"]) h2 { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
+.video .card:has(.bar-row[data-action^="info:"]) + .card > .caption { margin-top: 13px; }
+.post-copy b:has(.native-label) { display: block; line-height: 0; padding: 3px 0; }
+.post-copy small { line-height: 15px; }
+.account .card:has(.sort) .post:first-of-type { margin-top: 4px; }
+.sort button { padding: 7px 11px; height: 30px; }
+.location-sheet > .caption { padding-top: 21px; }
+.video-cover:has(span)::after { background: linear-gradient(transparent,#000d); }
+.video-cover span { line-height: 16px; bottom: 3px; text-shadow: 0 1px 2px #111; }
+.bar-row .row-label > span, .split .row-label > span, .gender-legend .row-label > span { display: inline-flex; align-items: center; min-height: 17px; }
+.video .metric { min-height: 70px; }
+.video .metric:nth-child(2) strong { font-size: 17.8px; }
+.body.video { padding-bottom: max(7px,env(safe-area-inset-bottom)); }
+
+[data-media="presentation"] .crop-preview { position: relative; width: min(100%, 140px); max-height: none; }
+[data-media="presentation"] .crop-preview video { position: absolute; top: 0; left: 0; max-width: none; }
+.rows .track i { border-radius: inherit; }
+.card:has(.split) { padding-bottom: 19px; }
+.split + .split { margin-top: 24px; }
+.video .card:has(.bar-row[data-action^="info:"]) { padding-bottom: 19px; }
+.video .card:has(.bar-row[data-action^="info:"]) + .card > .caption { margin-top: 16px; }

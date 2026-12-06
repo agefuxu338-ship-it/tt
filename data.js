@@ -71,7 +71,7 @@ export const initial = {
     highlightedAt: '0:00',
   },
   periods: {},
-  settings: {motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', statusBar: false},
+  settings: {motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
 };
 
 export const accountTabs = ['Вдохновение','Обзор','Контент','Зрители','Подписчики'];

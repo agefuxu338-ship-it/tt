@@ -1,4 +1,4 @@
-const keys = {back:'back-video', preview:'preview-video', inline:'inline-video'};
+const keys = {back:'back-video', preview:'preview-video', inline:'inline-video', presentation:'presentation-video'};
 const library = new Map();
 const stage = document.querySelector('#video-stage');
 const player = document.querySelector('#back-video');
@@ -61,6 +61,17 @@ export function positionVideo(element,crop) {
   const top = Math.max(0,Math.min(Number(crop)||0,(element.videoHeight||1)-1));
   const scale = element.parentElement.clientWidth / (element.videoWidth||1);
   element.style.transform = 'translateY('+(-top*scale)+'px)';
+}
+
+// Crop in source pixels first, then fill the viewport with one uniform scale.
+export function positionPresentation(video,crop) {
+  if (!video.videoWidth || !video.videoHeight) return;
+  const frame = video.parentElement;
+  const top = Math.min(video.videoHeight-1,Math.max(0,Number(crop)||0));
+  const scale = Math.max(frame.clientWidth/video.videoWidth,frame.clientHeight/(video.videoHeight-top));
+  const width = video.videoWidth*scale;
+  video.style.width = width+'px';
+  video.style.transform = 'translate('+((frame.clientWidth-width)/2)+'px,'+(-top*scale)+'px)';
 }
 
 export function prepareMedia(slot) {
