@@ -33,6 +33,7 @@ button {
 button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 p, h1, h2 { margin: 0; }
 .icon { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }
+.screen-stack { position: fixed; inset: 0; overflow: clip; contain: layout paint; }
 #app, .route-outgoing { height: calc(100dvh / var(--viewport-scale, 1)); zoom: var(--viewport-scale, 1); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); max-width: 500px; margin: auto; }
 .status-bar { padding: 7px 17px 0; height: 27px; font-size: 12px; }
 .toolbar { min-height: 48px; display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; flex: none; }
@@ -275,7 +276,7 @@ summary { font-size: 14px; font-weight: 500; cursor: pointer; padding: 2px 0; }
 .location-sheet > .caption { padding: 18px 15px 20px; min-height: 104px; font-size: 14px; line-height: 22px; color: #888; }
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
 /* Both screens stay painted until the Android-style push finishes, including on WebViews. */
-.route-outgoing { position: fixed; inset: 0; z-index: 6; background: var(--surface); overflow: clip; pointer-events: none; }
+.route-outgoing { position: absolute; inset: 0 0 auto; z-index: 6; background: var(--surface); overflow: clip; pointer-events: none; }
 .tab-outgoing { position: absolute; inset: 0 0 auto; pointer-events: none; }
 @keyframes reveal-data { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
