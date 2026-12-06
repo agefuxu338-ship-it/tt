@@ -5,14 +5,10 @@ const video = stage.querySelector('video');
 const key = 'tt-studio-presentation-v1';
 let run;
 let finishTimer;
-let recoveryTimer;
-let resumeNeeded = false;
 
 export function stopPresentation() {
   clearTimeout(finishTimer);
-  clearInterval(recoveryTimer);
   run = null;
-  resumeNeeded = false;
   sessionStorage.removeItem(key);
   stage.hidden = true;
   video.pause();
@@ -20,94 +16,90 @@ export function stopPresentation() {
   video.load();
 }
 
+function rememberPosition() {
+  if (!run) return;
+  if (run.ready) run.position = video.currentTime;
+  sessionStorage.setItem(key,JSON.stringify({position:run.position,crop:run.crop}));
+}
+
 function finish() {
-  if (!run || run.ending || document.hidden) return;
-  run.ending = true;
+  if (!run || run.suspended || document.hidden) return;
+  clearTimeout(finishTimer);
   finishTimer = setTimeout(()=>{
-    if (document.hidden) { if (run) run.ending = false; return; }
-    document.dispatchEvent(new Event('tt-presentation-end'));
+    if (run && !run.suspended && !document.hidden) document.dispatchEvent(new Event('tt-presentation-end'));
   },350);
 }
 
 function failed() {
-  if (!run) return;
-  document.dispatchEvent(new Event('tt-presentation-error'));
+  if (run) document.dispatchEvent(new Event('tt-presentation-error'));
 }
 
-function synchronize() {
+function playVisible() {
   const active = run;
-  if (!active || active.ending || !video.videoWidth || document.hidden) return;
-  positionPresentation(video,active.crop);
-  const target = active.start ? Math.max(0,(Date.now()-active.start)/1000) : 0;
-  if (Number.isFinite(video.duration) && target >= video.duration) {
-    if (video.currentTime < video.duration-.05) video.currentTime = video.duration;
-    finish();
-    return;
-  }
-  if (Math.abs(video.currentTime-target) > .18) video.currentTime = target;
+  if (!active?.ready || active.suspended || document.hidden) return;
+  if (video.ended || video.currentTime >= video.duration) { finish(); return; }
   if (video.paused) video.play().catch(error=>{
-    if (run === active && error.name !== 'AbortError' && !document.hidden) failed();
+    if (run===active && !active.suspended && !document.hidden && error.name!=='AbortError') failed();
   });
 }
 
-video.addEventListener('loadedmetadata',synchronize);
+video.addEventListener('loadedmetadata',()=>{
+  if (!run) return;
+  if (run.position > 0) video.currentTime = Math.min(run.position,video.duration);
+  run.ready = true;
+  playVisible();
+});
 video.addEventListener('playing',()=>{
-  if (!run || run.ending) return;
-  if (!run.start) {
-    run.start = Date.now()-video.currentTime*1000;
-    sessionStorage.setItem(key,JSON.stringify({start:run.start,crop:run.crop}));
-  }
+  if (!run) return;
+  if (run.suspended || document.hidden) { suspend(); return; }
   stage.hidden = false;
   positionPresentation(video,run.crop);
 });
+video.addEventListener('timeupdate',()=>{ if (run?.ready && !run.suspended) rememberPosition(); });
 video.addEventListener('ended',finish);
 video.addEventListener('error',failed);
 
-function resume() {
-  if (!run || !resumeNeeded || document.hidden) return;
-  resumeNeeded = false;
-  synchronize();
+function suspend() {
+  if (!run) return;
+  run.suspended = true;
+  clearTimeout(finishTimer);
+  video.pause();
+  rememberPosition();
 }
-document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) resumeNeeded = true;
-  else resume();
-});
-document.addEventListener('freeze',()=>{ resumeNeeded = true; });
+function resume() {
+  if (!run || document.hidden) return;
+  run.suspended = false;
+  playVisible();
+}
+
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) suspend(); else resume(); });
+document.addEventListener('freeze',suspend);
 document.addEventListener('resume',resume);
-window.addEventListener('focus',resume);
-window.addEventListener('pagehide',()=>{ resumeNeeded = true; });
+window.addEventListener('pagehide',suspend);
 window.addEventListener('pageshow',resume);
 window.addEventListener('resize',()=>{ if (run) positionPresentation(video,run.crop); });
 
-export async function startPresentation(crop, start = 0) {
-  const active = {crop,start,ending:false};
+export async function startPresentation(crop, position = 0) {
+  const active = {crop,position,ready:false,suspended:document.hidden};
   run = active;
+  rememberPosition();
   if (!getMedia('presentation')) await mediaReady;
   if (run !== active) return;
   const file = getMedia('presentation');
   if (!file) { failed(); return; }
   video.src = file.url;
-  // Some Android browsers pause media or freeze timers without a visibility event.
-  let lastCheck = Date.now();
-  clearInterval(recoveryTimer);
-  recoveryTimer = setInterval(()=>{
-    const now = Date.now();
-    if (run===active && active.start && !document.hidden &&
-        (video.paused || now-lastCheck>900)) synchronize();
-    lastCheck = now;
-  },300);
-  if (!document.hidden) {
-    try { await video.play(); }
-    catch (error) { if (run===active && error.name!=='AbortError' && !document.hidden) failed(); }
-  } else resumeNeeded = true;
 }
 
 export function restorePresentation() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key));
-    if (history.state?.presentation && saved?.start > 0) {
-      startPresentation(saved.crop,saved.start);
-      return true;
+    if (history.state?.presentation && saved) {
+      // Only older sessions lack a media position. Convert their original timeline once.
+      const position = saved.position ?? (Date.now()-saved.start)/1000;
+      if (Number.isFinite(position)) {
+        startPresentation(saved.crop,Math.max(0,position));
+        return true;
+      }
     }
   } catch { /* An incomplete session can start again from the editor. */ }
   sessionStorage.removeItem(key);

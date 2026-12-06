@@ -5,7 +5,7 @@ import { getMedia, mediaReady, positionPresentation, positionVideo, saveMedia } 
 const mediaFields = [
   ['back','Видео по стрелке «Назад»','crop','videoName'],
   ['preview','Видео по нажатию на обложку','previewCrop','previewName'],
-  ['presentation','Непрерывный показ','presentationCrop','presentationName'],
+  ['presentation','Видео для сворачивания','presentationCrop','presentationName'],
   ['inline','Видео в графиках удержания и лайков','inlineCrop','inlineName'],
 ];
 let draft;
@@ -58,9 +58,23 @@ function fields(group,key,label) {
     (rowDefaults[key]?'<button type="button" class="quiet" data-add="'+path+'">Добавить строку</button>':'')+'</details>';
 }
 
-function editorBody(openGroups = [], openLists = []) {
+function mediaGroup([slot,title,crop],openGroups) {
+  const presentation = slot==='presentation';
+  const group = 'media-'+slot;
+  return '<details class="edit-group" data-group="'+group+'" data-media="'+slot+'"'+(openGroups.includes(group)?' open':'')+'><summary>'+title+'</summary>'+
+    (presentation ? '<p class="caption">При сворачивании видео встаёт на паузу и продолжается с того же места при возврате.</p>' : '<p class="caption">Файл сохраняется на этом устройстве. В JSON входит настройка обрезки. Для плавного старта на Redmi подойдёт MP4 (H.264, 720p, 30 fps).</p>')+
+    (presentation?'<label class="upload-button">Выбрать видео':'<label>Файл видео')+'<input type="file" accept="video/*" data-video="'+slot+'"></label>'+
+    '<p class="caption" data-video-name>'+esc(getMedia(slot)?.name || 'Видео не выбрано')+'</p>'+
+    (presentation ? '<button type="button" class="sheet-done" data-present>Сохранить и запустить</button>' : '')+
+    '<label>Срез сверху в пикселях исходного видео<input type="number" min="0" step="1" data-path="settings.'+crop+'" data-kind="number" value="'+
+    esc(draft.settings[crop])+'"></label><div class="crop-preview" hidden><video playsinline muted preload="metadata"></video></div>'+
+    '<button type="button" class="quiet" data-delete-video="'+slot+'">Удалить локальное видео</button></details>';
+}
+
+function editorBody(openGroups = ['media-presentation'], openLists = []) {
   activeDialog.innerHTML = '<header><h2>Настройки</h2><button data-close aria-label="Закрыть">×</button></header>'+
-    '<div class="editor-scroll"><div class="editor-actions"><button type="button" data-export>Экспорт JSON</button>'+
+    '<div class="editor-scroll">'+mediaGroup(mediaFields.find(([slot])=>slot==='presentation'),openGroups)+
+    '<div class="editor-actions"><button type="button" data-export>Экспорт JSON</button>'+
     '<label class="upload-button">Импорт JSON<input type="file" accept=".json,application/json" data-import></label></div>'+
     Object.entries(editableGroups).map(([group,[title,keys]]) => '<details class="edit-group" data-group="'+group+'"'+
       (openGroups.includes(group)?' open':'')+'><summary>'+esc(title)+'</summary>'+
@@ -74,17 +88,7 @@ function editorBody(openGroups = [], openLists = []) {
           '<button class="quiet" type="button" data-reset-period="'+index+'">Использовать общие данные</button>' :
           '<button class="quiet" type="button" data-add-period="'+index+'">Настроить отдельно</button>')+'</details>';
     }).join('')+'</details>'+
-    mediaFields.map(([slot,title,crop])=>{
-      const group = 'media-'+slot;
-      return '<details class="edit-group" data-group="'+group+'" data-media="'+slot+'"'+(openGroups.includes(group)?' open':'')+'><summary>'+title+'</summary>'+
-        '<p class="caption">Файл сохраняется на этом устройстве. В JSON входит настройка обрезки. Для плавного старта на Redmi подойдёт MP4 (H.264, 720p, 30 fps).</p>'+
-        '<label>Файл видео<input type="file" accept="video/*" data-video="'+slot+'"></label>'+
-        '<p class="caption" data-video-name>'+esc(getMedia(slot)?.name || 'Видео не выбрано')+'</p>'+
-        '<label>Срез сверху в пикселях исходного видео<input type="number" min="0" step="1" data-path="settings.'+crop+'" data-kind="number" value="'+
-        esc(draft.settings[crop])+'"></label><div class="crop-preview" hidden><video playsinline muted preload="metadata"></video></div>'+
-        (slot==='presentation' ? '<p class="caption">Ролик идёт без звука. После возврата показ учитывает время, прошедшее в фоне.</p><button type="button" class="sheet-done" data-present>Сохранить и запустить</button>' : '')+
-        '<button type="button" class="quiet" data-delete-video="'+slot+'">Удалить локальное видео</button></details>';
-    }).join('')+
+    mediaFields.filter(([slot])=>slot!=='presentation').map(field=>mediaGroup(field,openGroups)).join('')+
     '<details class="edit-group" data-group="view"'+(openGroups.includes('view')?' open':'')+'><summary>Интерфейс</summary>'+
     input('settings.loadingMs','Длительность загрузки, мс',draft.settings.loadingMs,'number')+
     '<label class="check"><input type="checkbox" data-status '+(draft.settings.statusBar?'checked':'')+'> Показывать время внутри приложения</label></details>'+
@@ -197,7 +201,10 @@ export function openEditor(dialog) {
         reopen(); status('Настройки загружены. Нажмите «Сохранить».');
       } else if (field.dataset.video) {
         const slot = field.dataset.video;
-        await saveMedia(slot,file);
+        const start = slot==='presentation' ? dialog.querySelector('[data-present]') : null;
+        if (start) start.disabled = true;
+        try { await saveMedia(slot,file); }
+        finally { if (start) start.disabled = false; }
         const [,,,name] = mediaFields.find(([key])=>key===slot);
         draft.settings[name]=file.name;
         refreshPreview(slot); status('Видео сохранено на устройстве.');

@@ -1088,7 +1088,7 @@ function endPresentation(error = false) {
   history.replaceState({page:'studio',tab:0,post:0,afterPresentation:true},'',location.pathname+location.search);
   if (error) {
     render();
-    info('Непрерывный показ','Не удалось открыть видео. Выберите другой файл в настройках.');
+    info('Видео для сворачивания','Не удалось открыть видео. Выберите другой файл в настройках.');
   } else openStudio();
 }
 document.addEventListener('tt-presentation-end',()=>endPresentation());
