@@ -29,7 +29,7 @@ button {
 button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 p, h1, h2 { margin: 0; }
 .icon { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }
-#app { height: 100dvh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); max-width: 500px; margin: auto; }
+#app { height: calc(100dvh / var(--viewport-scale, 1)); zoom: var(--viewport-scale, 1); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); max-width: 500px; margin: auto; }
 .status-bar { padding: 7px 17px 0; height: 27px; font-size: 12px; }
 .toolbar { min-height: 48px; display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; flex: none; }
 .toolbar h1 { font-size: 16px; text-align: center; font-weight: 700; }
@@ -129,7 +129,7 @@ h2 .info { margin-left: 4px; vertical-align: 1px; }
 .counters img { opacity: .36; width: 17px; height: 17px; }
 .retention-copy { font-size: 13px; margin: 10px 0 5px; }
 .frame-preview { position: relative; width: 48%; margin: 16px auto 0; }
-.frame-preview > img { display: block; width: 100%; max-height: 230px; object-fit: cover; }
+.frame-preview > img { display: block; width: 100%; aspect-ratio: 151 / 242; object-fit: cover; border-radius: 2px; }
 .play-clip { position: absolute; inset: 0; display: grid; place-items: center; }
 .play-clip img { filter: invert(1); width: 30px; height: 30px; }
 .mini-chart { height: 56px; margin-top: 5px; }

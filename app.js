@@ -134,7 +134,7 @@ function horizontal(rows, mode = 'percent') {
   }).join('') + '</div>';
 }
 
-const sourceCards = (data) => card('Источник трафика', horizontal(data.traffic)) +
+const sourceCards = (data) => card(state.page === 'video' ? 'Источники трафика' : 'Источник трафика', horizontal(data.traffic)) +
   card('Поисковые запросы', data.queries.length ? horizontal(data.queries) :
     caption('Сейчас у всех поисковых запросов низкий трафик. Данные появятся, когда хотя бы у 1 запроса будет достаточно трафика.')) +
   '<section class="card">' + command('info:Хотите больше трафика?', '<b>Хотите больше трафика?</b>' + arrow() +
@@ -203,7 +203,7 @@ function viewers(data) {
 function miniVideo(data, mode) {
   const retention = mode === 'retention';
   return '<div class="frame-preview">' + image(retention ? data.retentionImage : data.likesImage,'Кадр из видео') +
-    (!retention ? command('clip',icon('play'),'play-clip','Воспроизвести видео') : '') +
+    (!retention ? command('clip',data.likesImage === initial.video.likesImage ? '' : icon('play'),'play-clip','Воспроизвести видео') : '') +
     '</div>' + chart(retention ? data.retentionPoints : data.likesPoints,['100%','50%'],['',''],'mini-chart') +
     '<input class="scrub" type="range" min="0" max="113" value="'+(retention?113:0)+'" aria-label="Позиция видео">' +
     '<div class="row-label times"><span>'+ (retention ? '01:53 (0%)' : '00:00 (85%)') +'</span><span>01:53</span></div>';
@@ -218,7 +218,7 @@ function videoContent() {
       '. Узнайте, какой момент понравился зрителям.') + miniVideo(data,'likes'));
   return metrics(data) + card('Коэффициент удержания',
     '<p class="retention-copy">В среднем, зрители смотрели ваше видео на ' + esc(data.retention) + '.</p>' +
-    caption('Большинство зрителей прекратили просмотр на отметке 0:00. Узнайте, с какого момента они потеряли интерес к вашему видео.') +
+    caption('Большинство зрителей прекратили просмотр на отметке 0:02. Узнайте, с какого момента они потеряли интерес к вашему видео.') +
     miniVideo(data,'retention')) + sourceCards(data);
 }
 
@@ -252,6 +252,8 @@ function drawGender(canvas) {
 }
 
 export function render({keepScroll = false} = {}) {
+  const scale = innerWidth <= 480 ? innerWidth / 360 : 1;
+  app.style.setProperty('--viewport-scale', scale);
   const old = app.querySelector('.scroll');
   const scroll = keepScroll ? old?.scrollTop ?? 0 : 0;
   const {page} = state;
