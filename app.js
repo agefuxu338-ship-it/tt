@@ -1,5 +1,6 @@
 import { initial, accountTabs, videoTabs, ranges } from './data.js';
-import { openEditor, playBackVideo, closeBackVideo } from './editor.js';
+import { openEditor } from './editor.js';
+import { closeMedia, getMedia, mediaReady, playMedia, positionVideo, prepareMedia } from './media.js';
 
 const app = document.querySelector('#app');
 const sheet = document.querySelector('#sheet');
@@ -36,21 +37,27 @@ const image = (src, alt, cls = '') => '<img class="' + cls + '" src="' + esc(src
 const heading = (name, info = true) => '<h2>' + esc(name) + (info ? command('info:' + name, icon('analytics-info'), 'info', 'О разделе «' + name + '»') : '') + '</h2>';
 const card = (name, body, info = true) => '<section class="card">' + heading(name, info) + body + '</section>';
 const tabs = (names, current, action, cls = 'tabs') =>
-  '<div class="' + cls + '" role="group">' + names.map((name, i) => command(action + ':' + i, esc(name), i === current ? 'active' : '')).join('') + '</div>';
+  '<div class="' + cls + '" role="group">' + names.map((name, i) =>
+    command(action + ':' + i, esc(name)+(action==='tab' && i===current?'<span class="tab-indicator"></span>':''), i === current ? 'active' : '')
+  ).join('') + '</div>';
 const caption = (text) => '<p class="caption">' + esc(text) + '</p>';
 const percent = (n) => (Math.round(Number(n) * 10) / 10).toFixed(1) + '%';
 const clamp = (n) => Math.min(100, Math.max(0, Number(n) || 0));
 const state = {page:'studio', studio:0, account:1, video:1, range:0, rank:0, metric:0, loading:false, post:0, inspire:0};
 const chartData = new WeakMap();
 let transition;
+let playerHistory = false;
 
 function chart(values, labels, dates, cls = '') {
   const payload = esc(JSON.stringify({values, labels, dates}));
-  return '<canvas class="chart ' + cls + '" data-chart="' + payload + '" aria-label="График показателя"></canvas>';
+  return '<div class="chart-wrap '+cls+'"><canvas class="chart" data-chart="' + payload + '" aria-label="График показателя"></canvas>'+
+    '<div class="chart-guide" hidden><span class="chart-hairline"></span><span class="chart-marker"></span>'+
+    '<div class="chart-tip"><strong></strong><span></span></div></div></div>';
 }
 
-function renderChart(canvas, point = -1) {
-  const { values, labels, dates } = chartData.get(canvas);
+function renderChart(canvas) {
+  const data = chartData.get(canvas);
+  const { values, labels, dates } = data;
   if (!values.length) return;
   const ctx = canvas.getContext('2d');
   const width = canvas.clientWidth;
@@ -68,6 +75,7 @@ function renderChart(canvas, point = -1) {
     left + (right-left) * i / Math.max(1, values.length-1),
     bottom - (bottom-top) * value / max,
   ]);
+  Object.assign(data,{points,top,bottom});
   ctx.font = '10px Roboto, Arial, sans-serif';
   ctx.fillStyle = '#888';
   ctx.strokeStyle = '#d7d7d7';
@@ -95,14 +103,93 @@ function renderChart(canvas, point = -1) {
   if (values.length < 10) points.forEach(([x,y]) => {
     ctx.beginPath(); ctx.arc(x,y,1.8,0,Math.PI*2); ctx.fillStyle = 'white'; ctx.fill(); ctx.stroke();
   });
-  if (point >= 0) {
-    const [x,y] = points[point];
-    ctx.strokeStyle = '#ababab'; ctx.beginPath(); ctx.moveTo(x,top); ctx.lineTo(x,bottom); ctx.stroke();
-    const label = String(values[point]);
-    const box = Math.max(0, Math.min(width-49,x-22));
-    ctx.fillStyle = '#242424'; ctx.fillRect(box,Math.max(1,y-26),44,19);
-    ctx.fillStyle = '#fff'; ctx.fillText(label,box+7,Math.max(1,y-26)+13);
+}
+
+const months = ['янв','фев','мар','апр','май','июн','июл','авг','сент','окт','нояб','дек'];
+function pointDate(dates,index,total) {
+  const parse = text => {
+    const [day,month] = (text ?? '').trim().split(/\s+/);
+    const monthIndex = months.indexOf(month);
+    return monthIndex>=0 && Number(day)>0 ? Date.UTC(2026,monthIndex,Number(day)) : NaN;
+  };
+  const start = parse(dates[0]);
+  let end = parse(dates[1]);
+  const day = 864e5;
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return dates[index===0?0:1] ?? '';
+  if (end<start) {
+    const date=new Date(end);
+    end=Date.UTC(date.getUTCFullYear()+1,date.getUTCMonth(),date.getUTCDate());
   }
+  const date=new Date(start+Math.round((end-start)/day * index/Math.max(1,total-1))*day);
+  return date.getUTCDate()+' '+months[date.getUTCMonth()];
+}
+
+function showChartPoint(canvas, index, details = true) {
+  const data = chartData.get(canvas);
+  const guide = canvas.nextElementSibling;
+  const point = data?.points?.[index];
+  if (!point) { guide.hidden=true; return; }
+  const [x,y] = point;
+  guide.hidden = false;
+  guide.style.setProperty('--point-x',x+'px');
+  guide.style.setProperty('--point-y',y+'px');
+  guide.style.setProperty('--line-top',data.top+'px');
+  guide.style.setProperty('--line-height',(data.bottom-data.top)+'px');
+  const tip = guide.querySelector('.chart-tip');
+  tip.hidden = !details;
+  if (!details) return;
+  tip.style.left = Math.max(0,Math.min(canvas.clientWidth-70,x+12))+'px';
+  tip.style.top = Math.min(data.bottom-47,Math.max(data.top,y-26))+'px';
+  tip.firstElementChild.textContent = pointDate(data.dates,index,data.values.length);
+  tip.lastElementChild.textContent = new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(data.values[index]);
+}
+
+function bindChart(canvas) {
+  chartData.set(canvas,JSON.parse(canvas.dataset.chart));
+  renderChart(canvas);
+  const wrapper = canvas.parentElement;
+  const timeline = wrapper.closest('.timeline');
+  let pointer;
+  let pending;
+  let frame;
+  function update(clientX) {
+    const data = chartData.get(canvas);
+    const rect = canvas.getBoundingClientRect();
+    const logical = (clientX-rect.left)*canvas.clientWidth/rect.width;
+    const index = Math.max(0,Math.min(data.values.length-1,Math.round((logical-5)/(canvas.clientWidth-34)*(data.values.length-1))));
+    if (timeline) {
+      const scrub=timeline.querySelector('.scrub');
+      scrub.value=Math.round(Number(scrub.max)*index/Math.max(1,data.values.length-1));
+      scrub.dispatchEvent(new Event('input',{bubbles:true}));
+    } else showChartPoint(canvas,index);
+  }
+  if (timeline) showChartPoint(canvas,0,false);
+  canvas.addEventListener('pointerdown',event=>{
+    if (pointer!==undefined) return;
+    pointer=event.pointerId;
+    canvas.setPointerCapture(pointer);
+    update(event.clientX);
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if (event.pointerId!==pointer) return;
+    pending=event.clientX;
+    if (!frame) frame=requestAnimationFrame(()=>{
+      frame=undefined;
+      update(pending);
+    });
+  });
+  function end(event) {
+    if (event.pointerId!==pointer) return;
+    pointer=undefined;
+    cancelAnimationFrame(frame);
+    frame=undefined;
+    if (event.type==='pointerup') {
+      update(event.clientX);
+      if (timeline) timeline.querySelector('.scrub').dispatchEvent(new Event('change',{bubbles:true}));
+    } else if (!timeline) canvas.nextElementSibling.hidden=true;
+  }
+  canvas.addEventListener('pointerup',end);
+  canvas.addEventListener('pointercancel',end);
 }
 
 function metrics(group) {
@@ -120,15 +207,32 @@ function metrics(group) {
     caption(account ? group.period : 'Обновлено ' + group.updated) +
     '<div class="metrics">' + grid + '</div>' +
     chart(current[4], current[5], dates) +
-    (!account && state.metric !== 0 ? '<div class="note">График показывает тренд данных за последние 7 дней после публикации.</div>' : '')
+    (!account ? '<div class="note">График показывает тренд данных за последние 7 дней после публикации.</div>' : '')
   );
+}
+
+function selectMetric(index, button) {
+  if (state.metric===index) return;
+  state.metric = index;
+  const group = state.page==='account' ? accountData() : config.video;
+  const metric = group.metrics[index];
+  const card = button.closest('.card');
+  const canvas = card.querySelector('[data-chart]');
+  const data = chartData.get(canvas);
+  card.querySelector('.metric.selected')?.classList.remove('selected');
+  button.classList.add('selected');
+  canvas.nextElementSibling.hidden = true;
+  Object.assign(data,{values:metric[4],labels:metric[5],points:[]});
+  renderChart(canvas);
 }
 
 function horizontal(rows, mode = 'percent') {
   return '<div class="rows">' + rows.map(([label, amount]) => {
+    const details = mode==='places' && ['Другие','Другое','Соединенные Штаты'].includes(label);
     const line = '<span class="row-label"><span>' + esc(label) + '</span><span>' +
-      (mode === 'count' ? esc(amount) + ' ›' : percent(amount)) +
+      (mode === 'count' ? esc(amount) + ' ›' : percent(amount) + (details?' ›':'')) +
       '</span></span><span class="track"><i style="width:' + (mode === 'count' ? (amount > 0 ? 100 : 0) : clamp(amount)) + '%"></i></span>';
+    if (details) return command('location:'+label,line,'bar-row location-row');
     return mode === 'count' ? command('info:' + label,line,'bar-row') : '<div class="bar-row">' + line + '</div>';
   }).join('') + '</div>';
 }
@@ -140,12 +244,16 @@ const sourceCards = (data) => card(state.page === 'video' ? 'Источники 
     caption('Используйте функцию продвижения, чтобы увеличить просмотры.'), 'standalone') + '</section>';
 
 function studio() {
-  const {stats, offers, tools} = config.studio;
+  const {stats, offers, tools, gallery, popular, academy} = config.studio;
   if (state.studio) return card('Трансляция', caption('Начните трансляцию и отслеживайте её результаты.'), false);
   const statRows = stats.map(([label,value,delta]) => '<div><span>' + esc(label) + '</span><strong>' + esc(value) +
     '</strong><small>' + icon('studio-trend') + esc(delta) + ' <em>7 дн.</em></small></div>').join('');
   const toolsHTML = tools.map((label,i) => command('info:'+label,
     '<span>' + icon('studio-tool-' + i) + '</span>' + esc(label),'shortcut')).join('');
+  const tiles = (items,cls='') => '<div class="studio-gallery '+cls+'">'+items.map(([name,src]) =>
+    command('info:'+name,image(src,'')+'<span>'+esc(name)+'</span>','gallery-card')).join('')+'</div>';
+  const moreTools = ['Проверка акк…','Продвижение','Преимущества'].map((name,i)=>
+    command('info:'+name,icon('studio-extra-'+i,'webp')+esc(name),'more-tool')).join('');
   return '<div class="studio-content"><section class="card">' +
     command('nav:account:1','<strong>Статистика</strong>' + arrow(),'standalone card-link') +
     command('nav:account:1',statRows,'stats') + '</section>' +
@@ -157,7 +265,12 @@ function studio() {
     command('info:Монетизация','Больше возможностей для зарабо…','earn') + '</section>' +
     '<section class="card">' + command('nav:account:0','<strong>Вдохновение</strong>' + arrow(),'standalone card-link') +
     tabs(['Публикации','Авторы','Поисковые запросы'],state.inspire,'inspire','pills studio-pills') +
-    caption('Рекомендации') + command('nav:account:0',image('./assets/studio-inspiration.jpg','Рекомендации'),'inspire-preview') + '</section></div>';
+    caption('Рекомендации') + tiles(gallery) + caption('Популярное') + tiles(popular)+
+    command('nav:account:0','Больше идей для вдохновения','earn')+'</section>'+
+    card('More Tools','<div class="more-tools">'+moreTools+'</div>',false)+
+    '<section class="card">'+command('info:Академия авторов','<strong>Академия авторов</strong>'+arrow(),'standalone card-link')+
+    tiles(academy,'academy-gallery')+'</section>'+
+    command('info:Начать творить',icon('video','svg')+'Начать творить','create-video')+'</div>';
 }
 
 const accountData = () => ({...config.account,...config.periods[state.range]});
@@ -209,16 +322,18 @@ function viewers(data) {
     card('Типы зрителей',halves) +
     card('Пол','<canvas class="gender" data-gender="'+esc(JSON.stringify(data.gender.map(x=>Number(x[1]))))+
     '" aria-label="Распределение зрителей по полу"></canvas><div class="gender-legend">'+gender+'</div>',false) +
-    card('Возраст',horizontal(data.age),false) + card('Места',horizontal(data.places));
+    card('Возраст',horizontal(data.age),false) + card('Места',horizontal(data.places,'places'));
 }
 
 function miniVideo(data, mode) {
   const retention = mode === 'retention';
-  return '<div class="frame-preview">' + image(retention ? data.retentionImage : data.likesImage,'Кадр из видео') +
-    (!retention ? command('clip',data.likesImage === initial.video.likesImage ? '' : icon('play', 'svg'),'play-clip','Воспроизвести видео') : '') +
+  return '<div class="timeline"><div class="frame-preview">' + image(retention ? data.retentionImage : data.likesImage,'Кадр из видео') +
+    '<video class="inline-video" playsinline preload="metadata" hidden></video>' +
+    command('inline', (retention ? data.retentionImage : data.likesImage) === initial.video.likesImage ? '' : icon('play','svg'),
+      'play-clip','Воспроизвести видео') +
     '</div>' + chart(retention ? data.retentionPoints : data.likesPoints,['100%','50%'],['',''],'mini-chart') +
-    '<input class="scrub" type="range" min="0" max="113" value="'+(retention?113:0)+'" aria-label="Позиция видео">' +
-    '<div class="row-label times"><span>'+ (retention ? '01:53 (0%)' : '00:00 (85%)') +'</span><span>01:53</span></div>';
+    '<input class="scrub" type="range" min="0" max="113" value="0" aria-label="Позиция видео">' +
+    '<div class="row-label times"><span>'+ (retention ? '00:00 (100%)' : '00:00 (83%)') +'</span><span>01:53</span></div></div>';
 }
 
 function videoContent() {
@@ -266,16 +381,24 @@ function drawGender(canvas) {
   }
 }
 
-export function render({keepScroll = false} = {}) {
+const loadingDots = '<picture class="loading-dots" role="status" aria-label="Загрузка">'+
+  '<source media="(prefers-reduced-motion: reduce)" srcset="./assets/studio-loading-still.png">'+
+  '<img src="./assets/studio-loading.webp" alt=""></picture>';
+
+export function render({keepScroll = false, animateTab = false} = {}) {
   const scale = innerWidth <= 480 ? innerWidth / 360 : 1;
   app.style.setProperty('--viewport-scale', scale);
   const old = app.querySelector('.scroll');
   const scroll = keepScroll ? old?.scrollTop ?? 0 : 0;
+  const oldIndicator = animateTab ? app.querySelector('.tab-indicator')?.getBoundingClientRect() : null;
+  const oldTabOffset = animateTab ? app.querySelector('.tabs')?.scrollLeft : undefined;
   const {page} = state;
   const studioPage = page === 'studio';
   const accountPage = page === 'account';
   const showRanges = accountPage && [1,2,3,4].includes(state.account);
-  const shimmer = '<div class="skeleton" role="status" aria-label="Загрузка"><i></i><i></i><i></i></div>';
+  const loader = state.loading === 'cards'
+    ? '<div class="studio-loading-cards">'+Array.from({length:3},()=>'<div>'+loadingDots+'</div>').join('')+'</div>'
+    : '<div class="page-loading">'+loadingDots+'</div>';
   const body = () => studioPage ? studio() : accountPage ?
     [inspiration,()=>metrics(accountData())+sourceCards(accountData()),content,()=>viewers(config.video),()=>viewers(config.video)][state.account]() :
     videoContent();
@@ -286,37 +409,120 @@ export function render({keepScroll = false} = {}) {
     '<h1>'+esc(config[page].title)+'</h1>' +
     (studioPage ? command('menu',icon('studio-settings'),'menu','Меню') : command('menu','','menu hidden-menu','Меню')) +
     '</header><div class="scroll"><div class="intro">'+(page==='video'?videoHeader():'')+'</div>' +
-    '<div class="sticky">' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>' +
+    (state.loading === 'opening' ? '' : '<div class="sticky">' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>') +
     (showRanges ? tabs(ranges,state.range,'range','pills ranges') : '') +
-    '<div class="body '+page+'">'+(state.loading?shimmer:body())+'</div></div>';
+    '<div class="body '+page+(state.loading==='opening'?' opening':'')+'">'+(state.loading?loader:body())+'</div></div>';
   app.querySelector('.scroll').scrollTop = scroll;
   const active = app.querySelector('.tabs .active');
-  if (active && !studioPage) active.parentElement.scrollLeft = active.offsetLeft - active.parentElement.clientWidth * .36;
-  for (const canvas of app.querySelectorAll('[data-chart]')) {
-    chartData.set(canvas,JSON.parse(canvas.dataset.chart));
-    renderChart(canvas);
-    canvas.addEventListener('pointerdown', event => {
-      const {values} = chartData.get(canvas);
-      const p = Math.round((event.offsetX-5)/(canvas.clientWidth-34)*(values.length-1));
-      renderChart(canvas,Math.max(0,Math.min(values.length-1,p)));
-    });
+  if (active && !studioPage) {
+    const row = active.parentElement;
+    row.scrollLeft = oldTabOffset ?? (active.offsetLeft - row.clientWidth * .36);
+    if (animateTab && (active.offsetLeft < row.scrollLeft || active.offsetLeft + active.offsetWidth > row.scrollLeft + row.clientWidth)) {
+      row.scrollLeft = active.offsetLeft - row.clientWidth * .36;
+    }
   }
+  const indicator = active?.querySelector('.tab-indicator');
+  if (oldIndicator && indicator && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const next = indicator.getBoundingClientRect();
+    indicator.animate([
+      {transform:'translateX('+((oldIndicator.left-next.left)/scale)+'px) scaleX('+(oldIndicator.width/next.width)+')'},
+      {transform:'none'},
+    ],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
+  app.querySelectorAll('[data-chart]').forEach(bindChart);
   app.querySelectorAll('[data-gender]').forEach(drawGender);
+  prepareMedia(page==='video'?'preview':'back');
 }
 
-function load(next, keepScroll = false) {
+function selectTab(tab) {
+  if (tab===state[state.page]) return;
   clearTimeout(transition);
-  Object.assign(state,next,{loading:true});
-  render({keepScroll});
-  transition = setTimeout(() => {
-    state.loading = false;
-    render({keepScroll});
-  },Math.min(2000,Math.max(0,Number(config.settings.loadingMs)||0)));
+  const collapsed = Math.min(app.querySelector('.scroll').scrollTop,app.querySelector('.intro').offsetHeight);
+  Object.assign(state,{[state.page]:tab,metric:0,inspire:0,loading:false});
+  app.querySelector('.scroll').scrollTop = collapsed;
+  render({keepScroll:true,animateTab:true});
 }
 
 function navigate(page, tab = 1, post = 0) {
   history.pushState({page,tab,post},'','#'+page);
-  load({page,[page]:tab,post,metric:0,inspire:0});
+  clearTimeout(transition);
+  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:false});
+  render();
+}
+
+function openStudio() {
+  const delay = Math.min(2000,Math.max(0,Number(config.settings.loadingMs)||0));
+  if (!delay) { render(); return; }
+  state.loading = 'opening';
+  render();
+  transition = setTimeout(()=>{
+    state.loading = 'cards';
+    render();
+    transition = setTimeout(()=>{state.loading=false; render();},delay*.6);
+  },delay*.4);
+}
+
+async function openOverlay(slot) {
+  const crop = slot==='back' ? config.settings.crop : config.settings.previewCrop;
+  if (await playMedia(slot,crop)) {
+    playerHistory = true;
+    history.pushState({...history.state,player:true},'',location.href);
+  } else if (!getMedia(slot)) {
+    info('Видео',slot==='back'?'Добавьте видео для стрелки в настройках.':'Добавьте видео по нажатию на обложку в настройках.');
+  } else if (!document.hidden && document.querySelector('#video-stage').hidden) {
+    info('Видео','Не удалось воспроизвести файл. Попробуйте выбрать MP4 (H.264).');
+  }
+}
+
+function timeLabel(seconds) {
+  return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(Math.floor(seconds%60)).padStart(2,'0');
+}
+
+function updateTimeline(seek, seconds = Number(seek.value)) {
+  const canvas = seek.previousElementSibling.querySelector('canvas');
+  const points = chartData.get(canvas).values;
+  const index = Math.min(points.length-1,Math.round((points.length-1)*seconds/Number(seek.max)));
+  seek.nextElementSibling.firstElementChild.textContent = timeLabel(seconds)+(index>=0?' ('+points[index]+'%)':'');
+  showChartPoint(canvas,index,false);
+}
+
+async function toggleInline(button) {
+  await mediaReady;
+  if (!button.isConnected) return;
+  const media = getMedia('inline');
+  if (!media) { info('Видео','Добавьте видео для графиков удержания и лайков в настройках.'); return; }
+  const timeline = button.closest('.timeline');
+  const video = timeline.querySelector('video');
+  const seek = timeline.querySelector('.scrub');
+  if (!video.paused) { video.pause(); return; }
+  if (!video.src) {
+    video.addEventListener('loadedmetadata',()=>{
+      const previous = Number(seek.value);
+      if (Number.isFinite(video.duration)) {
+        seek.max = Math.max(1,Math.ceil(video.duration));
+        if (previous>0) video.currentTime = Math.min(previous,video.duration);
+        timeline.querySelector('.times').lastElementChild.textContent = timeLabel(video.duration);
+      }
+      positionVideo(video,config.settings.inlineCrop);
+    },{once:true});
+    video.addEventListener('playing',()=>{
+      video.hidden = false;
+      button.classList.add('showing-video');
+      button.setAttribute('aria-label','Пауза');
+    });
+    video.addEventListener('pause',()=>{
+      button.classList.remove('showing-video');
+      button.setAttribute('aria-label','Воспроизвести видео');
+    });
+    video.addEventListener('timeupdate',()=>{
+      if (seek.matches(':active')) return;
+      seek.value = video.currentTime;
+      updateTimeline(seek,video.currentTime);
+    });
+    video.src = media.url;
+  }
+  try { await video.play(); }
+  catch { if (button.isConnected) info('Видео','Не удалось воспроизвести файл в графике.'); }
 }
 
 function info(text, description = '') {
@@ -334,32 +540,40 @@ app.addEventListener('click', async event => {
   switch (action) {
     case 'nav': navigate(value,Number(rest[0])); break;
     case 'post': navigate('video',1,number); break;
-    case 'tab': load({[state.page]:number,metric:0,inspire:0},state.page==='video'); break;
+    case 'tab': selectTab(number); break;
     case 'range':
-      load({range:number,metric:0},true);
+      Object.assign(state,{range:number,metric:0});
+      render({keepScroll:true});
       if (number === 4) info('Период','Подпись и показатели периода можно изменить в настройках.');
       break;
     case 'rank': state.rank=number; render({keepScroll:true}); break;
     case 'inspire': state.inspire=number; render({keepScroll:true}); break;
-    case 'metric': state.metric=number; render({keepScroll:true}); break;
+    case 'metric': selectMetric(number,button); break;
     case 'menu': openEditor(sheet); break;
     case 'info': info([value,...rest].join(':')); break;
-    case 'clip':
-      if (!(await playBackVideo(true))) info('Видео','Добавьте локальное видео в настройках.');
+    case 'location':
+      info(value==='Другое'?'Другие':value,value==='Соединенные Штаты'?'Доля зрителей из Соединенных Штатов.':
+        'Другие — это зрители, чьи местоположения были недоступны или не вошли в топ-10.');
+      sheet.classList.add('location-sheet');
       break;
+    case 'clip': await openOverlay('preview'); break;
+    case 'inline': await toggleInline(button); break;
     case 'back':
       if (state.page !== 'studio') history.back();
-      else if (!(await playBackVideo())) info('Видео','Добавьте видео для стрелки в настройках.');
+      else await openOverlay('back');
       break;
   }
 });
 app.addEventListener('input', event => {
   if (!event.target.classList.contains('scrub')) return;
-  const value = Number(event.target.value);
-  event.target.nextElementSibling.firstElementChild.textContent = Math.floor(value/60)+':'+String(value%60).padStart(2,'0');
-  const canvas = event.target.previousElementSibling;
-  const points = chartData.get(canvas).values;
-  renderChart(canvas, Math.round((points.length-1)*value/113));
+  updateTimeline(event.target);
+});
+app.addEventListener('change',event=>{
+  if (!event.target.classList.contains('scrub')) return;
+  const video = event.target.closest('.timeline').querySelector('video');
+  if (video.readyState >= 1 && Number.isFinite(video.duration)) {
+    video.currentTime = Math.min(Number(event.target.value),video.duration);
+  }
 });
 let touch;
 app.addEventListener('touchstart', event => {
@@ -375,17 +589,26 @@ app.addEventListener('touchend', event => {
   const limit = state.page==='studio' ? 1 : state.page==='video' ? 3 : 4;
   if (Math.abs(x)>62 && Math.abs(y)<38) {
     const tab = Math.max(0,Math.min(limit,state[state.page]+(x<0?1:-1)));
-    if (tab!==state[state.page]) load({[state.page]:tab,metric:0,inspire:0},state.page==='video');
+    selectTab(tab);
   }
 },{passive:true});
 sheet.addEventListener('click', event => {
   if (event.target.closest('[data-close]') || event.target === sheet) sheet.close();
 });
+document.addEventListener('tt-video-close',()=>{ if (playerHistory) history.back(); });
 window.addEventListener('popstate', event => {
-  closeBackVideo();
+  closeMedia();
+  if (playerHistory) { playerHistory=false; return; }
   const {page,tab,post}=event.state ?? {page:'studio',tab:0,post:0};
-  load({page,[page]:tab,post,metric:0});
+  clearTimeout(transition);
+  Object.assign(state,{page,[page]:tab,post,metric:0,loading:false});
+  render();
 });
-window.addEventListener('resize',()=>render({keepScroll:true}));
+let lastWidth = innerWidth;
+window.addEventListener('resize',()=>{
+  if (innerWidth===lastWidth) return;
+  lastWidth=innerWidth;
+  if (document.querySelector('#video-stage').hidden) render({keepScroll:true});
+});
 history.replaceState({page:'studio',tab:0,post:0},'',location.pathname+location.search);
-render();
+openStudio();

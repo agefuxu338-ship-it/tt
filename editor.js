@@ -1,68 +1,14 @@
 import { config, esc, render, setConfig } from './app.js';
 import { editableGroups, initial, ranges } from './data.js';
+import { getMedia, mediaReady, positionVideo, saveMedia } from './media.js';
 
-const video = document.querySelector('#back-video');
-const stage = document.querySelector('#video-stage');
-let videoURL;
+const mediaFields = [
+  ['back','Видео по стрелке «Назад»','crop','videoName'],
+  ['preview','Видео по нажатию на обложку','previewCrop','previewName'],
+  ['inline','Видео в графиках удержания и лайков','inlineCrop','inlineName'],
+];
 let draft;
 let activeDialog;
-let mediaReady;
-
-function mediaDB(mode, value) {
-  return new Promise((resolve,reject) => {
-    const request = indexedDB.open('tt-studio-media',1);
-    request.onupgradeneeded = () => request.result.createObjectStore('files');
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction('files',mode==='get'?'readonly':'readwrite');
-      const files = tx.objectStore('files');
-      const operation = mode==='get' ? files.get('back-video') :
-        mode==='delete' ? files.delete('back-video') : files.put(value,'back-video');
-      tx.oncomplete = () => { db.close(); resolve(operation.result); };
-      tx.onabort = () => { db.close(); reject(tx.error); };
-    };
-  });
-}
-
-function attachVideo(file) {
-  closeBackVideo();
-  if (videoURL) URL.revokeObjectURL(videoURL);
-  videoURL = file ? URL.createObjectURL(file) : undefined;
-  if (videoURL) video.src = videoURL;
-  else video.removeAttribute('src');
-  video.load();
-}
-
-function positionVideo(target, crop) {
-  const width = target.videoWidth || 1;
-  const top = Math.max(0, Math.min(Number(crop) || 0, (target.videoHeight || 1)-1));
-  target.style.marginTop = -(top * target.parentElement.clientWidth / width)+'px';
-}
-
-export async function playBackVideo(uncropped = false) {
-  if (!videoURL && mediaReady) await mediaReady;
-  if (!videoURL) return false;
-  stage.hidden = false;
-  video.currentTime = 0;
-  const size = () => positionVideo(video, uncropped ? 0 : config.settings.crop);
-  video.onloadedmetadata = size;
-  size();
-  try { await video.play(); return true; }
-  catch { closeBackVideo(); return false; }
-}
-
-export function closeBackVideo() {
-  stage.hidden = true;
-  video.pause();
-}
-
-video.addEventListener('ended', closeBackVideo);
-video.addEventListener('error', closeBackVideo);
-document.querySelector('#close-video').addEventListener('click',closeBackVideo);
-window.addEventListener('resize',()=>{ if (!stage.hidden) positionVideo(video,config.settings.crop); });
-document.addEventListener('visibilitychange',()=>{ if (document.hidden) closeBackVideo(); });
-mediaReady = mediaDB('get').then(file=>{ if (file && !videoURL) attachVideo(file); }).catch(()=>{});
 
 const fieldLabels = {
   stats:['Название','Значение','Изменение'], offers:['Название','Описание','Кнопка'],
@@ -75,6 +21,7 @@ const rowDefaults = {posts:['Новая публикация','0','','./assets/v
   recommendations:['Новая рекомендация','0','','./assets/video.jpg',''],
   queries:['Запрос',0],comments:['Фраза',1],gender:['Группа',0],age:['Возраст',0],places:['Место',0]};
 const imageFields = new Set(['thumbnail','retentionImage','likesImage']);
+const galleryFields = new Set(['gallery','popular','academy']);
 const pathParts = path => path.split('.');
 const get = (root,path) => pathParts(path).reduce((item,key)=>item[key],root);
 const write = (target,path,value) => {
@@ -101,7 +48,7 @@ function fields(group,key,label) {
   const rows = val.map((row,i)=>{
     if (!Array.isArray(row)) return input(path+'.'+i,fieldLabels[key]?.[i] ?? label+' '+(i+1),row,typeof row);
     const cells = row.map((item,j)=>input(path+'.'+i+'.'+j,fieldLabels[key]?.[j] ?? (j?'Значение':'Название'),item,
-      ((key==='posts' && j===3) || (key==='recommendations' && j>=3)) ? 'image' : key==='metrics' && j===4 ? 'points' :
+      ((key==='posts' && j===3) || (key==='recommendations' && j>=3) || (galleryFields.has(key) && j===1)) ? 'image' : key==='metrics' && j===4 ? 'points' :
         key==='metrics' && j===5 ? 'labels' : typeof item)).join('');
     return '<div class="edit-row">'+cells+
       (rowDefaults[key]?'<button type="button" class="quiet" data-remove="'+path+'" data-index="'+i+'">Удалить строку</button>':'')+'</div>';
@@ -126,14 +73,16 @@ function editorBody(openGroups = [], openLists = []) {
           '<button class="quiet" type="button" data-reset-period="'+index+'">Использовать общие данные</button>' :
           '<button class="quiet" type="button" data-add-period="'+index+'">Настроить отдельно</button>')+'</details>';
     }).join('')+'</details>'+
-    '<details class="edit-group" data-group="media"'+(openGroups.includes('media')?' open':'')+'><summary>Видео по стрелке «Назад»</summary>'+
-    '<p class="caption">Видео хранится на этом устройстве. В JSON сохраняется обрезка, а сам ролик нужно выбрать отдельно.</p>'+
-    '<label>Файл видео<input type="file" accept="video/*" data-video></label>'+
-    '<p class="caption" id="video-name">'+esc(draft.settings.videoName || 'Видео не выбрано')+'</p>'+
-    '<label>Срез сверху в пикселях исходного видео<input type="number" min="0" step="1" data-path="settings.crop" data-kind="number" value="'+
-    esc(draft.settings.crop)+'"></label><div class="crop-preview"'+(videoURL?'':' hidden')+
-    '><video playsinline muted preload="metadata"></video></div>'+
-    '<button type="button" class="quiet" data-delete-video>Удалить локальное видео</button></details>'+
+    mediaFields.map(([slot,title,crop])=>{
+      const group = 'media-'+slot;
+      return '<details class="edit-group" data-group="'+group+'" data-media="'+slot+'"'+(openGroups.includes(group)?' open':'')+'><summary>'+title+'</summary>'+
+        '<p class="caption">Файл сохраняется на этом устройстве. В JSON входит настройка обрезки. Для плавного старта на Redmi подойдёт MP4 (H.264, 720p, 30 fps).</p>'+
+        '<label>Файл видео<input type="file" accept="video/*" data-video="'+slot+'"></label>'+
+        '<p class="caption" data-video-name>'+esc(getMedia(slot)?.name || 'Видео не выбрано')+'</p>'+
+        '<label>Срез сверху в пикселях исходного видео<input type="number" min="0" step="1" data-path="settings.'+crop+'" data-kind="number" value="'+
+        esc(draft.settings[crop])+'"></label><div class="crop-preview" hidden><video playsinline muted preload="metadata"></video></div>'+
+        '<button type="button" class="quiet" data-delete-video="'+slot+'">Удалить локальное видео</button></details>';
+    }).join('')+
     '<details class="edit-group" data-group="view"'+(openGroups.includes('view')?' open':'')+'><summary>Интерфейс</summary>'+
     input('settings.loadingMs','Длительность загрузки, мс',draft.settings.loadingMs,'number')+
     '<label class="check"><input type="checkbox" data-status '+(draft.settings.statusBar?'checked':'')+'> Показывать время внутри приложения</label></details>'+
@@ -141,17 +90,26 @@ function editorBody(openGroups = [], openLists = []) {
   activeDialog.querySelectorAll('.edit-list').forEach(node=>{
     if (openLists.includes(node.querySelector('summary').textContent)) node.open=true;
   });
-  refreshPreview();
+  for (const [slot] of mediaFields) {
+    const group = activeDialog.querySelector('[data-media="'+slot+'"]');
+    group.addEventListener('toggle',()=>refreshPreview(slot));
+    if (group.open) refreshPreview(slot);
+  }
 }
 
-function refreshPreview() {
-  const preview = activeDialog.querySelector('.crop-preview');
-  preview.hidden = !videoURL;
-  if (!videoURL) return;
+function refreshPreview(slot) {
+  const group = activeDialog.querySelector('[data-media="'+slot+'"]');
+  if (!group || !activeDialog.open || !group.open) return;
+  const preview = group.querySelector('.crop-preview');
+  const media = getMedia(slot);
+  group.querySelector('[data-video-name]').textContent = media?.name || 'Видео не выбрано';
+  preview.hidden = !media;
+  if (!media) return;
   const item = preview.querySelector('video');
-  const update = () => positionVideo(item,draft.settings.crop);
-  if (item.src !== videoURL) {
-    item.src = videoURL;
+  const [, , crop] = mediaFields.find(([key])=>key===slot);
+  const update = () => positionVideo(item,draft.settings[crop]);
+  if (item.src !== media.url) {
+    item.src = media.url;
     item.addEventListener('loadedmetadata',update,{once:true});
   }
   update();
@@ -207,7 +165,7 @@ export function openEditor(dialog) {
   dialog.className='editor';
   editorBody();
   dialog.showModal();
-  dialog.querySelector('[data-group="media"]').addEventListener('toggle',refreshPreview);
+  mediaReady.then(()=>{ if (dialog.open) mediaFields.forEach(([slot])=>refreshPreview(slot)); });
   dialog.oninput=event=>{
     const target=event.target;
     if (target.hasAttribute('data-status')) draft.settings.statusBar=target.checked;
@@ -218,7 +176,7 @@ export function openEditor(dialog) {
       kind==='points'? value.split(',').map(x=>Number(x.trim())||0) :
       kind==='labels'? value.split(', ').map(x=>x.trim()) : value;
     write(draft,target.dataset.path,parsed);
-    if (target.dataset.path==='settings.crop') refreshPreview();
+    if (target.closest('[data-media]')) refreshPreview(target.closest('[data-media]').dataset.media);
   };
   dialog.onchange=async event=>{
     const field=event.target;
@@ -228,14 +186,14 @@ export function openEditor(dialog) {
       if (field.hasAttribute('data-import')) {
         const imported=JSON.parse(await file.text());
         draft=validate(imported.data ?? imported);
-        draft.settings.videoName=config.settings.videoName;
+        for (const [slot,,,name] of mediaFields) draft.settings[name]=getMedia(slot)?.name ?? '';
         reopen(); status('Настройки загружены. Нажмите «Сохранить».');
-      } else if (field.hasAttribute('data-video')) {
-        await mediaDB('put',file);
-        attachVideo(file);
-        draft.settings.videoName=file.name;
-        activeDialog.querySelector('#video-name').textContent=file.name;
-        refreshPreview(); status('Видео сохранено на устройстве.');
+      } else if (field.dataset.video) {
+        const slot = field.dataset.video;
+        await saveMedia(slot,file);
+        const [,,,name] = mediaFields.find(([key])=>key===slot);
+        draft.settings[name]=file.name;
+        refreshPreview(slot); status('Видео сохранено на устройстве.');
       } else if (field.dataset.image) {
         const source=new FileReader();
         source.onload=()=>{
@@ -273,9 +231,11 @@ export function openEditor(dialog) {
       } else if (button.dataset.resetPeriod) {
         delete draft.periods[button.dataset.resetPeriod];
         reopen();
-      } else if (button.hasAttribute('data-delete-video')) {
-        await mediaDB('delete');
-        attachVideo(null); draft.settings.videoName=''; reopen(); status('Видео удалено.');
+      } else if (button.dataset.deleteVideo) {
+        const slot = button.dataset.deleteVideo;
+        await saveMedia(slot,null);
+        const [,,,name] = mediaFields.find(([key])=>key===slot);
+        draft.settings[name]=''; reopen(); status('Видео удалено.');
       }
     } catch (error) { status('Не удалось. '+error.message); }
   };
