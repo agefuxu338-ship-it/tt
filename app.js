@@ -1,6 +1,5 @@
 import { initial, accountTabs, videoTabs, ranges } from './data.js';
 import { openEditor, playBackVideo, closeBackVideo } from './editor.js';
-import './style.css';
 
 const app = document.querySelector('#app');
 const sheet = document.querySelector('#sheet');

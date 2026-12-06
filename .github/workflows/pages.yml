@@ -28,11 +28,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Check Pages publishing source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pages" --jq '"mode=\(.build_type)"' >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
+        if: steps.source.outputs.mode == 'workflow'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.source.outputs.mode == 'workflow'
         with:
           path: dist
       - uses: actions/deploy-pages@v4
+        if: steps.source.outputs.mode == 'workflow'
         id: deployment

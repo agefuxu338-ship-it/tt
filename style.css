@@ -1,6 +1,4 @@
-@import '@fontsource/roboto/400.css';
-@import '@fontsource/roboto/500.css';
-@import '@fontsource/roboto/700.css';
+@import './assets/fonts/roboto.css';
 
 :root {
   font-family: Roboto, Arial, sans-serif;
@@ -74,8 +72,8 @@ h2 .info { margin-left: 4px; vertical-align: 1px; }
 .stats small .icon { width: 9px; height: 9px; margin: 0 6px 0 2px; vertical-align: 0; }
 .stats em { color: #a4a4a4; font-weight: 400; font-style: normal; }
 .offers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 15px; }
-.offer { border-radius: 13px; background: #82dce1 url('/assets/studio-offer-live.png') center / 100% 100% no-repeat; display: flex; flex-direction: column; padding: 12px 13px 13px; min-height: 164px; align-items: flex-start; }
-.offer:nth-child(2) { background-color: #ffec48; background-image: url('/assets/studio-offer-sub.png'); }
+.offer { border-radius: 13px; background: #82dce1 url('./assets/studio-offer-live.png') center / 100% 100% no-repeat; display: flex; flex-direction: column; padding: 12px 13px 13px; min-height: 164px; align-items: flex-start; }
+.offer:nth-child(2) { background-color: #ffec48; background-image: url('./assets/studio-offer-sub.png'); }
 .offer .icon { width: 22px; height: 22px; margin: 0 0 1px -2px; }
 .offer strong { font-size: 15px; line-height: 19px; margin: 0 0 4px; }
 .offer span { font-size: 12px; line-height: 15px; margin-bottom: 8px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -89,7 +87,7 @@ h2 .info { margin-left: 4px; vertical-align: 1px; }
 .inspire-preview img { width: 100%; border-radius: 5px; }
 .studio .studio-pills { padding-top: 14px; padding-bottom: 11px; }
 .studio .studio-pills + .caption { color: #505050; font-size: 13px; }
-.video-inspiration { background: white url('/assets/inspiration-background.png') center top / 100% auto no-repeat; }
+.video-inspiration { background: white url('./assets/inspiration-background.png') center top / 100% auto no-repeat; }
 .video-inspiration .caption { color: #888; font-size: 13px; line-height: 16px; }
 .video-inspiration h2 + .caption { margin-top: 5px; }
 .video-inspiration .pills { margin-top: 4px; padding: 10px 0 12px; }
