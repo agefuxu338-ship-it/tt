@@ -207,7 +207,7 @@ function metrics(group) {
   const grid = options.map(([name, value, delta, comparison], i) => command('metric:'+i,
     '<span class="metric-name">' + esc(name) + '</span><strong>' + esc(value) + '</strong>' +
     (account ? '<span class="change">' + (delta ? '<b>' + icon('analytics-up') + ' ' + esc(delta) + '</b> ' : '') +
-      esc(comparison ? (delta ? '('+comparison+')' : comparison) : '−') + '</span>' : ''),
+      '<span class="comparison">' + esc(comparison ? (delta ? '('+comparison+')' : comparison) : '−') + '</span></span>' : ''),
     'metric' + (i === state.metric ? ' selected' : '')
   )).join('');
   const dates = account ? group.period.split(/\s+-\s+/) : ['3 июл','9 июл'];
@@ -236,6 +236,10 @@ function selectMetric(index, button) {
   canvas.nextElementSibling.hidden = true;
   Object.assign(data,{values:metric[4],labels:metric[5],points:[]});
   renderChart(canvas);
+  if (!reducedMotion.matches) {
+    canvas.getAnimations().forEach(animation=>animation.cancel());
+    canvas.animate([{opacity:.4},{opacity:1}],{duration:160,easing:'ease-out'});
+  }
 }
 
 function horizontal(rows, mode = 'percent') {
@@ -413,13 +417,11 @@ function pageContent() {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-export function render({keepScroll = false, animateTab = false} = {}) {
+export function render({keepScroll = false} = {}) {
   const scale = innerWidth <= 480 ? innerWidth / 360 : 1;
   document.documentElement.style.setProperty('--viewport-scale', scale);
   const old = app.querySelector('.scroll');
   const scroll = keepScroll ? old?.scrollTop ?? 0 : 0;
-  const oldIndicator = animateTab ? app.querySelector('.tab-indicator')?.getBoundingClientRect() : null;
-  const oldTabOffset = animateTab ? app.querySelector('.tabs')?.scrollLeft : undefined;
   const {page} = state;
   const studioPage = page === 'studio';
   const accountPage = page === 'account';
@@ -440,20 +442,7 @@ export function render({keepScroll = false, animateTab = false} = {}) {
     (state.loading?loader:pageContent())+'</div></div></div>';
   app.querySelector('.scroll').scrollTop = scroll;
   const active = app.querySelector('.tabs .active');
-  if (active && !studioPage) {
-    const row = active.parentElement;
-    const target = state[page] < 2 ? 0 : active.offsetLeft + active.offsetWidth / 2 - row.clientWidth / 2;
-    row.scrollLeft = oldTabOffset ?? target;
-    if (animateTab) row.scrollTo({left:target,behavior:reducedMotion.matches?'instant':'smooth'});
-  }
-  const indicator = active?.querySelector('.tab-indicator');
-  if (oldIndicator && indicator && !reducedMotion.matches) {
-    const next = indicator.getBoundingClientRect();
-    indicator.animate([
-      {transform:'translateX('+((oldIndicator.left-next.left)/scale)+'px) scaleX('+(oldIndicator.width/next.width)+')'},
-      {transform:'none'},
-    ],{duration:220,easing:'cubic-bezier(.2,0,.2,1)'});
-  }
+  if (active && !studioPage) positionTab(active,false);
   bindGraphics(app);
   prepareMedia(page==='video'?'preview':'back');
 }
@@ -463,17 +452,80 @@ function bindGraphics(root) {
   root.querySelectorAll('[data-gender]').forEach(drawGender);
 }
 
+function positionTab(button,smooth) {
+  const row = button.parentElement;
+  const left = state[state.page] < 2 ? 0 : button.offsetLeft + button.offsetWidth/2 - row.clientWidth/2;
+  row.scrollTo({left,behavior:smooth && !reducedMotion.matches?'smooth':'instant'});
+}
+
+// Only the first visit to a dataset passes through the empty-value state.
+// Returning from a post or switching back to an already read period stays warm.
+const seenMetrics = new Set();
+function revealMetrics(body) {
+  if (state[state.page] !== 1 || !body.querySelector('.metrics')) return;
+  const key = state.page==='account' ? 'account:'+state.range : 'video:'+state.post;
+  if (seenMetrics.has(key)) return;
+  seenMetrics.add(key);
+  if (!reducedMotion.matches && config.settings.loadingMs>0) body.classList.add('metrics-entering');
+}
+
 function selectTab(tab, animateTab = true) {
-  if (tab===state[state.page]) return;
+  const page = state.page;
+  const previous = state[page];
+  if (tab===previous) return;
   clearTimeout(transition);
-  const collapsed = Math.min(app.querySelector('.scroll').scrollTop,app.querySelector('.intro').offsetHeight);
-  Object.assign(state,{[state.page]:tab,metric:0,inspire:0,loading:false});
-  app.querySelector('.scroll').scrollTop = collapsed;
-  render({keepScroll:true,animateTab});
-  if (animateTab && !reducedMotion.matches) {
-    app.querySelector('.panes').animate([{opacity:.74},{opacity:1}],{duration:100,easing:'ease-out'});
-  }
+  const scroll = app.querySelector('.scroll');
+  const collapsed = Math.min(scroll.scrollTop,app.querySelector('.intro').offsetHeight);
+  const old = app.querySelector('.panes > .body');
+  const oldY = old.getBoundingClientRect().top;
+  const row = app.querySelector('.tabs');
+  const active = row?.querySelector('.active');
+  Object.assign(state,{[page]:tab,metric:0,inspire:0,loading:false});
   history.replaceState({...history.state,tab},'',location.href);
+  if (!active || old.className.includes('loading-')) { render(); return; }
+
+  const next = row.children[tab];
+  const indicator = active.querySelector('.tab-indicator');
+  const offset = active.offsetLeft - next.offsetLeft;
+  const width = active.offsetWidth;
+  active.classList.remove('active');
+  next.classList.add('active');
+  next.append(indicator);
+  if (animateTab && !reducedMotion.matches) {
+    indicator.getAnimations().forEach(animation=>animation.cancel());
+    indicator.animate([
+      {transform:'translateX('+offset+'px) scaleX('+width/next.offsetWidth+')'}, {transform:'none'},
+    ],{duration:210,easing:'cubic-bezier(.2,0,.2,1)'});
+  }
+  positionTab(next,animateTab);
+  const panes = old.parentElement;
+  const rangesRow = app.querySelector('.ranges');
+  if (page==='account' && tab===0) rangesRow?.remove();
+  if (page==='account' && tab!==0 && !rangesRow) {
+    panes.insertAdjacentHTML('beforebegin',tabs(ranges,state.range,'range','pills ranges'));
+  }
+  const body = document.createElement('div');
+  body.className = 'body '+page;
+  body.innerHTML = pageContent();
+  panes.querySelector('.tab-outgoing')?.remove();
+  old.replaceWith(body);
+  scroll.scrollTop = collapsed;
+  bindGraphics(body);
+  revealMetrics(body);
+  if (animateTab && !reducedMotion.matches) {
+    const sign = Math.sign(tab-previous);
+    // Keep the tab bar and post header stationary. Only the section beneath them moves.
+    old.inert = true;
+    old.setAttribute('aria-hidden','true');
+    old.classList.add('tab-outgoing');
+    panes.append(old);
+    const scale = panes.getBoundingClientRect().width/panes.offsetWidth;
+    old.style.top = (oldY-body.getBoundingClientRect().top)/scale+'px';
+    const timing = {duration:190,easing:'cubic-bezier(.2,0,.2,1)'};
+    old.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+(-sign*10)+'%)'}],timing)
+      .finished.then(()=>old.remove(),()=>old.remove());
+    body.animate([{opacity:0,transform:'translateX('+(sign*10)+'%)'},{opacity:1,transform:'none'}],timing);
+  }
 }
 
 function navigate(page, tab = 1, post = 0) {
@@ -483,22 +535,42 @@ function navigate(page, tab = 1, post = 0) {
   showRoute({page,tab,post},'forward');
 }
 
+let finishTravel;
 function showRoute({page,tab,post,position = 0},direction) {
   clearTimeout(transition);
-  const update = () => {
-    Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:false});
-    render();
-    app.querySelector('.scroll').scrollTop = position;
-  };
-  if (reducedMotion.matches) { update(); return; }
-  document.documentElement.dataset.travel = direction;
-  if (document.startViewTransition) {
-    document.startViewTransition(update);
-  } else {
-    update();
-    app.animate([{transform:'translateX('+(direction==='forward'?'100%':'-35%')+')'},{transform:'none'}],
-      {duration:300,easing:'cubic-bezier(.4,0,.2,1)'});
+  finishTravel?.();
+  const animate = !reducedMotion.matches;
+  let outgoing;
+  if (animate) {
+    const oldScroll = app.querySelector('.scroll');
+    const previousPosition = oldScroll.scrollTop;
+    outgoing = document.createElement('div');
+    outgoing.className = 'route-outgoing';
+    outgoing.inert = true;
+    outgoing.setAttribute('aria-hidden','true');
+    app.after(outgoing);
+    outgoing.append(...app.childNodes);
+    oldScroll.scrollTop = previousPosition;
+    outgoing.querySelectorAll('video').forEach(player=>player.pause());
   }
+  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:false});
+  render();
+  app.querySelector('.scroll').scrollTop = position;
+  revealMetrics(app.querySelector('.body'));
+  if (!outgoing) return;
+  const sign = direction==='forward' ? 1 : -1;
+  const timing = {duration:310,easing:'cubic-bezier(.42,0,.24,1)'};
+  const travel = app.animate([{transform:'translateX('+sign*100+'%)'},{transform:'none'}],timing);
+  const leave = outgoing.animate([{transform:'none'},{transform:'translateX('+(-sign*100)+'%)'}],timing);
+  const finish = () => {
+    if (finishTravel!==finish) return;
+    finishTravel=undefined;
+    outgoing.remove();
+    leave.cancel();
+    travel.cancel();
+  };
+  finishTravel=finish;
+  travel.finished.then(finish,finish);
 }
 
 function openStudio() {
@@ -626,12 +698,34 @@ app.addEventListener('click', async event => {
     case 'post': navigate('video',1,number); break;
     case 'tab': selectTab(number); break;
     case 'range':
-      Object.assign(state,{range:number,metric:0});
-      render({keepScroll:true});
-      if (number === 4) info('Период','Подпись и показатели периода можно изменить в настройках.');
+    case 'rank':
+    case 'inspire': {
+      if (state[action]!==number) {
+        const row = button.parentElement;
+        const rowScroll = row.scrollLeft;
+        state[action]=number;
+        if (action==='range') state.metric=0;
+        const body = app.querySelector('.panes > .body');
+        const scroll = body.closest('.scroll');
+        const position = scroll.scrollTop;
+        body.classList.remove('metrics-entering');
+        body.querySelectorAll('video').forEach(player=>player.pause());
+        body.innerHTML = pageContent();
+        bindGraphics(body);
+        const selected = app.querySelector('[data-action="'+action+':'+number+'"]');
+        if (selected) {
+          const group = selected.parentElement;
+          group.querySelector('.active')?.classList.remove('active');
+          selected.classList.add('active');
+          group.scrollLeft=rowScroll;
+        }
+        scroll.scrollTop=position;
+        if (action==='range') revealMetrics(body);
+        if (!reducedMotion.matches) body.animate([{opacity:.55},{opacity:1}],{duration:150,easing:'ease-out'});
+      }
+      if (action==='range' && number===4) info('Период','Подпись и показатели периода можно изменить в настройках.');
       break;
-    case 'rank': state.rank=number; render({keepScroll:true}); break;
-    case 'inspire': state.inspire=number; render({keepScroll:true}); break;
+    }
     case 'metric': selectMetric(number,button); break;
     case 'menu': openEditor(sheet); break;
     case 'info': info([value,...rest].join(':')); break;

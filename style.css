@@ -33,7 +33,7 @@ button {
 button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 p, h1, h2 { margin: 0; }
 .icon { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }
-#app { height: calc(100dvh / var(--viewport-scale, 1)); zoom: var(--viewport-scale, 1); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); max-width: 500px; margin: auto; }
+#app, .route-outgoing { height: calc(100dvh / var(--viewport-scale, 1)); zoom: var(--viewport-scale, 1); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); max-width: 500px; margin: auto; }
 .status-bar { padding: 7px 17px 0; height: 27px; font-size: 12px; }
 .toolbar { min-height: 48px; display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; flex: none; }
 .toolbar h1 { font-size: 16px; text-align: center; font-weight: 700; }
@@ -274,17 +274,18 @@ summary { font-size: 14px; font-weight: 500; cursor: pointer; padding: 2px 0; }
 .location-sheet > header button .icon { width: 19px; height: 19px; vertical-align: 2px; }
 .location-sheet > .caption { padding: 18px 15px 20px; min-height: 104px; font-size: 14px; line-height: 22px; color: #888; }
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
-@keyframes enter-right { from { transform: translateX(100%); } }
-@keyframes exit-left { to { transform: translateX(-100%); } }
-@keyframes enter-left { from { transform: translateX(-100%); } }
-@keyframes exit-right { to { transform: translateX(100%); } }
-::view-transition-old(root), ::view-transition-new(root) {
-  mix-blend-mode: normal; animation-duration: 300ms; animation-timing-function: cubic-bezier(.4,0,.25,1);
+/* Both screens stay painted until the Android-style push finishes, including on WebViews. */
+.route-outgoing { position: fixed; inset: 0; z-index: 6; background: var(--surface); overflow: clip; pointer-events: none; }
+.tab-outgoing { position: absolute; inset: 0 0 auto; pointer-events: none; }
+@keyframes reveal-data { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .metrics-entering .metric strong, .metrics-entering .comparison {
+    animation: reveal-data 140ms ease-out 320ms backwards;
+  }
+  .metrics-entering .chart-wrap, .metrics-entering .rows {
+    animation: reveal-data 180ms ease-out 410ms backwards;
+  }
 }
-[data-travel="forward"]::view-transition-old(root) { animation-name: exit-left; }
-[data-travel="forward"]::view-transition-new(root) { animation-name: enter-right; }
-[data-travel="back"]::view-transition-old(root) { animation-name: exit-right; z-index: 1; }
-[data-travel="back"]::view-transition-new(root) { animation-name: enter-left; }
 @supports (transition-behavior: allow-discrete) {
   dialog, dialog::backdrop { transition: transform 230ms cubic-bezier(.2,0,.2,1), opacity 210ms ease, display 230ms allow-discrete, overlay 230ms allow-discrete; }
   dialog { transform: translateY(100%); }
