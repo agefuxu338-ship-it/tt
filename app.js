@@ -720,10 +720,11 @@ function pendingVideoHeader() {
     block('date-block')+'<div class="counters">'+counters+'</div></div>';
 }
 
-function pendingVideoMetrics() {
-  const cells=config.video.metrics.map(()=>'<i class="loading-block"></i>').join('');
-  return '<section class="card pending-metrics" aria-label="Загрузка основных метрик">'+
-    heading('Основные метрики')+caption('Обновление в режиме реального времени.')+
+function pendingMetrics(group,account) {
+  const cells=group.metrics.map(()=>'<i class="loading-block"></i>').join('');
+  const title=account ? '<i class="loading-block title-block"></i>' :
+    heading('Основные метрики')+caption('Обновление в режиме реального времени.');
+  return '<section class="card pending-metrics" aria-label="Загрузка основных метрик">'+title+
     '<div class="metrics">'+cells+'</div><i class="loading-block plot-block"></i></section>';
 }
 
@@ -787,8 +788,9 @@ export function render({keepScroll = false} = {}) {
   const accountPage = page === 'account';
   const sectionPending = state.loading === 'section';
   const pendingPost = state.loading === 'post';
+  const pendingOverview = state.loading === 'overview';
   const showRanges = !sectionPending && accountPage && state.account !== 0;
-  const loader = pendingPost ? pendingVideoMetrics() : state.loading === 'stats' ? '<div class="studio-loading-cards"><div>'+loadingDots+'</div></div>'+studioStats() : state.loading === 'cards'
+  const loader = pendingOverview ? pendingMetrics(accountData(),true) : pendingPost ? pendingMetrics(config.video,false) : state.loading === 'stats' ? '<div class="studio-loading-cards"><div>'+loadingDots+'</div></div>'+studioStats() : state.loading === 'cards'
     ? '<div class="studio-loading-cards">'+Array.from({length:3},()=>'<div>'+loadingDots+'</div>').join('')+'</div>'
     : '<div class="page-loading">'+loadingDots+'</div>';
   const primaryTabs = studioPage ? ['Инструменты','Трансляция'] : accountPage ? accountTabs : videoTabs;
@@ -799,8 +801,8 @@ export function render({keepScroll = false} = {}) {
     (studioPage ? command('menu',icon('studio-settings'),'menu','Меню') : command('menu','','menu hidden-menu','Меню')) +
     '</header><div class="scroll"><div class="intro">'+(pendingPost ? pendingVideoHeader() : page==='video' && !sectionPending ? videoHeader() : '')+'</div>' +
     (state.loading === 'opening' || sectionPending ? '' : '<div class="sticky"'+(pendingPost?' inert':'')+'>' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>') +
-    (showRanges ? tabs(rangeLabels(),state.range,'range','pills ranges') : '') +
-    '<div class="panes"><div '+(pendingPost?'aria-busy="true" inert style="--skeleton-delay:'+entryDelay(.15)+'ms" ':'')+'class="body '+page+(state.loading?' loading-'+state.loading:'')+'">'+
+    (pendingOverview ? '<div class="pending-range loading-block" aria-hidden="true"></div>' : showRanges ? tabs(rangeLabels(),state.range,'range','pills ranges') : '') +
+    '<div class="panes"><div '+(pendingOverview?'aria-busy="true" ':pendingPost?'aria-busy="true" inert style="--skeleton-delay:'+entryDelay(.15)+'ms" ':'')+'class="body '+page+(state.loading?' loading-'+state.loading:'')+'">'+
     (state.loading?loader:pageContent())+'</div></div></div>';
   app.querySelector('.scroll').scrollTop = scroll;
   const active = app.querySelector('.tabs .active');
@@ -928,22 +930,28 @@ function showRoute({page,tab,post,position = 0},direction) {
     outgoing.querySelectorAll('video').forEach(player=>player.pause());
   }
   const openingPost = direction==='forward' && page==='video' && tab===1;
-  const delay = direction === 'forward' ? entryDelay(openingPost ? .72 : .19) : 0;
-  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:delay ? (openingPost ? 'post' : 'section') : false});
+  const openingOverview = direction==='forward' && page==='account' && tab===1;
+  const phase = openingOverview ? 'overview' : openingPost ? 'post' : 'section';
+  const delay = direction==='forward' ? entryDelay(openingPost ? .72 : .19) : 0;
+  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:delay ? phase : false});
   render();
   function showContent() {
     app.querySelector('.scroll').scrollTop = position;
     if (openingPost && delay) {
       app.querySelector('.body').classList.add('post-revealed');
       app.querySelector('.video-head')?.classList.add('post-cover-reveal');
-    } else revealMetrics(app.querySelector('.body'));
+    } else {
+      const body=app.querySelector('.body');
+      revealMetrics(body);
+      if (openingOverview && delay) body.classList.add('overview-revealed');
+    }
   }
   if (delay) {
     transition = setTimeout(()=>{
       state.loading = false;
       render();
       showContent();
-      if (!openingPost && !reducedMotion.matches) {
+      if (phase==='section' && !reducedMotion.matches) {
         app.querySelector('.scroll').animate([{opacity:0},{opacity:1}],{duration:160,easing:'ease-out'});
       }
     },delay);

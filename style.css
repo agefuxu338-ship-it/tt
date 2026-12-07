@@ -512,7 +512,13 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .pending-metrics .metrics { gap: 7px 12px; margin-top: 19px; }
 .pending-metrics .metrics .loading-block { height: 86.667px; }
 .pending-metrics .plot-block { margin-top: 20px; height: 177px; }
-.pending-metrics { animation: placeholder-arrival 110ms ease-out var(--skeleton-delay) backwards; }
+.pending-range { height: 29px; margin: 7px; --placeholder: #ebebeb; }
+.loading-overview .pending-metrics { padding: 18px 15px; border-radius: 0; }
+.loading-overview .title-block { width: 89px; height: 37px; }
+.loading-overview .metrics { margin-top: 18px; column-gap: 8px; }
+.loading-overview .metrics .loading-block { height: 86.667px; }
+.loading-overview .plot-block { height: 167px; margin-top: 18px; }
+.loading-post .pending-metrics { animation: placeholder-arrival 110ms ease-out var(--skeleton-delay) backwards; }
 @keyframes placeholder-arrival { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   .loading-block { animation: placeholder-tone 1.65s ease-in-out infinite alternate; }
@@ -529,10 +535,13 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
   .pending-metrics .metrics .loading-block:nth-child(n+3)::after { animation-delay: 150ms; }
   .pending-metrics .plot-block::after { animation-delay: 220ms; }
   @keyframes placeholder-wave { from { transform: translateX(-100%); } 80%,to { transform: translateX(100%); } }
+  .pending-range::after, .loading-overview .loading-block::after { animation-duration: 850ms; }
+  .overview-revealed .metric strong, .overview-revealed .metric .change { animation: reveal-data 120ms ease-out 45ms backwards; }
+  .overview-revealed .chart-wrap, .overview-revealed .rows { animation: reveal-data 150ms ease-out 90ms backwards; }
   .post-cover-reveal .video-cover img { animation: reveal-data 140ms ease-out 90ms backwards; }
   .post-revealed .metric strong { animation: reveal-data 120ms ease-out 95ms backwards; }
   .post-revealed .chart-wrap { animation: reveal-data 160ms ease-out 240ms backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pending-metrics { animation: none; }
+  .loading-post .pending-metrics { animation: none; }
 }
