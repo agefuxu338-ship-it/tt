@@ -413,7 +413,7 @@ function renderChart(canvas, from = null, progress = 1) {
   });
 }
 
-function showChartPoint(canvas, index, details = true, time = null, touch = null) {
+function showChartPoint(canvas, index, details = true, time = null) {
   const data = chartData.get(canvas);
   const guide = canvas.nextElementSibling;
   const lower = Math.floor(index);
@@ -439,12 +439,16 @@ function showChartPoint(canvas, index, details = true, time = null, touch = null
     tip.firstElementChild.textContent = dateAt(data.start,Math.round(index*data.span/Math.max(1,data.values.length-1)));
     tip.lastElementChild.textContent = formatPoint(data.values[index],data.unit);
   }
-  if (touch) {
-    const gap = 15;
-    const limit = canvas.clientWidth-tip.offsetWidth;
-    const left = touch.x+gap<=limit ? touch.x+gap : touch.x-gap-tip.offsetWidth;
-    tip.style.left = Math.max(0,Math.min(limit,left))+'px';
-    tip.style.top = Math.max(data.top,Math.min(canvas.clientHeight-tip.offsetHeight,touch.y-tip.offsetHeight/2))+'px';
+  if (!time) {
+    // Anchor the callout to the selected sample in plot coordinates.
+    const gap = 12;
+    const width = tip.offsetWidth, height = tip.offsetHeight;
+    const left = x+gap+width<=data.right ? x+gap : x-gap-width;
+    const top = y<(data.top+data.bottom)/2
+      ? y+Math.max(gap,(data.bottom-y-height)/2)
+      : y-gap-height;
+    tip.style.left = Math.max(data.left,Math.min(data.right-width,left))+'px';
+    tip.style.top = Math.max(data.top,Math.min(data.bottom-height,top))+'px';
     return;
   }
   const offset = canvas.clientWidth*.18;
@@ -461,7 +465,7 @@ function bindChart(canvas) {
   let pointer;
   let pending;
   let frame;
-  function update({clientX,clientY}) {
+  function update({clientX}) {
     const data = chartData.get(canvas);
     const rect = canvas.getBoundingClientRect();
     const logical = (clientX-rect.left)*canvas.clientWidth/rect.width;
@@ -471,10 +475,10 @@ function bindChart(canvas) {
       scrub.value=Number(scrub.max)*fraction;
       scrub.dispatchEvent(new Event('input',{bubbles:true}));
     } else {
-      const touch = {x:logical,y:(clientY-rect.top)*canvas.clientHeight/rect.height};
       const index = Math.round(fraction*(data.values.length-1));
-      data.selection = {index,touch};
-      showChartPoint(canvas,index,true,null,touch);
+      if (data.selection===index) return;
+      data.selection = index;
+      showChartPoint(canvas,index);
     }
   }
   if (timeline) showChartPoint(canvas,0,false);
@@ -568,7 +572,7 @@ function selectMetric(index, button) {
     if (!canvas.isConnected || canvas.closest('[inert]')) return;
     const t = Math.max(0,Math.min(1,(now-start)/280));
     renderChart(canvas,from,1-(1-t)**2);
-    if (data.selection) showChartPoint(canvas,data.selection.index,true,null,data.selection.touch);
+    if (data.selection!=null) showChartPoint(canvas,data.selection);
     if (t<1) data.frame=requestAnimationFrame(draw);
   }
   draw(start);
