@@ -14,7 +14,7 @@ export default defineConfig({
         cpSync(new URL(name, import.meta.url), resolve(dir, name), { recursive: true });
       }
       writeOfflineIndex(dir,Object.keys(bundle).filter(file => file.startsWith('bundles/')));
-      writeOfflineIndex('.', ['app.js','data.js','media.js','presentation.js','editor.js','style.css']);
+      writeOfflineIndex('.', ['app.js','data.js','graphs.js','media.js','presentation.js','editor.js','style.css']);
     },
   }],
   server: { allowedHosts: ['terminal.local'] },

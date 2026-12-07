@@ -13,6 +13,7 @@ export const initial = {
   },
   account: {
     title: 'Аналитика',
+    graphStart: '',
     period: '29 нояб - 5 дек',
     metrics: [
       ['Просмотры публикаций', '2,316', '+438', '+23.3%', [165,124,310,485,291,499,442], ['573','382','191']],
@@ -37,6 +38,7 @@ export const initial = {
     title: 'Анализ видео',
     thumbnail: './assets/video.jpg',
     duration: '112.60 с.',
+    graphStart: '',
     posted: '3 июл 2026, 17:03',
     updated: '05.12.2026.',
     counters: ['306K','8,110','110','383','1,189'],

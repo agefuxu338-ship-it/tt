@@ -1,5 +1,6 @@
 import { config, esc, render, setConfig } from './app.js';
 import { editableGroups, initial, ranges, upgradeLikesCurve } from './data.js';
+import { accountPeriod, dateAt, graphStart, headlineNumber, maxDays, rescaleValues } from './graphs.js';
 import { getMedia, mediaReady, positionPresentation, positionVideo, saveMedia } from './media.js';
 
 const mediaFields = [
@@ -13,7 +14,7 @@ let activeDialog;
 
 const fieldLabels = {
   stats:['Название','Значение','Изменение'], offers:['Название','Описание','Кнопка'],
-  metrics:['Название','Значение','Изменение','Сравнение','Точки графика','Подписи оси'],
+  metrics:['Название','Значение','Изменение','Сравнение','Значения по дням через запятую','Подписи оси (пусто — автоматически)'],
   posts:['Название','Просмотры','Дата','Превью'], types:['Слева','Справа','Процент'],
   recommendations:['Название','Лайки','Автор','Превью','Аватар'],
   counters:['Просмотры','Лайки','Комментарии','Репосты','Сохранения'],
@@ -41,7 +42,47 @@ function input(path,label,value,kind) {
       '<input type="text"'+common+' value="'+esc(Array.isArray(value)?value.join(', '):value)+'">')+'</label>';
 }
 
+function calendarFields(group) {
+  const data = get(draft,group);
+  const hint = group==='video' ? 'Показатель в карточке относится ко всему видео.' : 'Сумма по дням обновляет значение карточки.';
+  return '<label>Первый день графика<input type="date" data-start="'+group+'" value="'+esc(graphStart(data))+'"></label>'+
+    '<label>Дней для всех показателей<input type="number" min="1" max="'+maxDays+'" step="1" data-days="'+group+'" value="'+data.metrics[0][4].length+'"></label>'+
+    '<p class="caption">Новые дни начинаются с нуля. У каждого показателя можно задать свой ряд. '+hint+' Изменение итогового значения пропорционально меняет высоту точек.</p>';
+}
+
+function dayFields(group,series) {
+  const list=activeDialog.querySelector('[data-series="'+series+'"]');
+  if (!list?.open) return;
+  const start=graphStart(get(draft,group));
+  list.querySelector('.daily-values').innerHTML=get(draft,series).map((value,index)=>
+    '<label>'+esc(dateAt(start,index) || 'День '+(index+1))+'<input type="number" min="0" step="any" data-day="'+series+'" data-index="'+index+'" value="'+value+'"></label>'
+  ).join('');
+}
+
+function updateAccountTotal(group,index) {
+  if (group==='video') return;
+  const metric=get(draft,group).metrics[index];
+  if (!metric[4].length || !metric[4].every(Number.isFinite)) return;
+  const sum=metric[4].reduce((total,number)=>total+number,0);
+  metric[1]=Number(index)===5 ? '$'+sum.toFixed(2) : sum.toLocaleString('en-US');
+  const field=activeDialog.querySelector('[data-path="'+group+'.metrics.'+index+'.1"]');
+  field.value=metric[1];
+  field.defaultValue=metric[1];
+}
+
+function syncMetric(group,index) {
+  const key=group+'.metrics.'+index;
+  const metric=get(draft,key);
+  const points=activeDialog.querySelector('[data-path="'+key+'.4"]');
+  const labels=activeDialog.querySelector('[data-path="'+key+'.5"]');
+  if (points!==document.activeElement) points.value=metric[4].join(', ');
+  labels.value=metric[5].join(', ');
+  activeDialog.querySelector('[data-days="'+group+'"]').value=get(draft,group).metrics[0][4].length;
+  dayFields(group,key+'.4');
+}
+
 function fields(group,key,label) {
+  if (key==='period') return '';
   const path = group+'.'+key;
   const val = get(draft,path);
   if (!Array.isArray(val)) return input(path,label,val,imageFields.has(key)?'image':typeof val);
@@ -50,11 +91,12 @@ function fields(group,key,label) {
     if (!Array.isArray(row)) return input(path+'.'+i,fieldLabels[key]?.[i] ?? label+' '+(i+1),row,typeof row);
     const cells = row.map((item,j)=>input(path+'.'+i+'.'+j,fieldLabels[key]?.[j] ?? (j?'Значение':'Название'),item,
       ((key==='posts' && j===3) || (key==='recommendations' && j>=3) || (galleryFields.has(key) && j===1)) ? 'image' : key==='metrics' && j===4 ? 'points' :
-        key==='metrics' && j===5 ? 'labels' : typeof item)).join('');
+        key==='metrics' && j===5 ? 'labels' : typeof item)+(key==='metrics' && j===4 ?
+        '<details class="daily-editor" data-series="'+path+'.'+i+'.4" data-owner="'+group+'"><summary>Редактировать по датам</summary><div class="daily-values"></div></details>' : '')).join('');
     return '<div class="edit-row">'+cells+
       (rowDefaults[key]?'<button type="button" class="quiet" data-remove="'+path+'" data-index="'+i+'">Удалить строку</button>':'')+'</div>';
   }).join('');
-  return '<details class="edit-list"><summary>'+esc(label)+'</summary>'+rows+
+  return '<details class="edit-list"><summary>'+esc(label)+'</summary>'+(key==='metrics'?calendarFields(group):'')+rows+
     (rowDefaults[key]?'<button type="button" class="quiet" data-add="'+path+'">Добавить строку</button>':'')+'</details>';
 }
 
@@ -95,6 +137,9 @@ function editorBody(openGroups = ['media-presentation'], openLists = []) {
     '</div><footer><p role="status" id="editor-status"></p><button class="sheet-done" data-save>Сохранить</button></footer>';
   activeDialog.querySelectorAll('.edit-list').forEach(node=>{
     if (openLists.includes(node.querySelector('summary').textContent)) node.open=true;
+  });
+  activeDialog.querySelectorAll('[data-series]').forEach(list=>list.ontoggle=()=>{
+    if (list.open) dayFields(list.dataset.owner,list.dataset.series);
   });
   for (const [slot] of mediaFields) {
     const group = activeDialog.querySelector('[data-media="'+slot+'"]');
@@ -142,7 +187,7 @@ function validate(inputData) {
       if (!schema.length) return true;
       if (Array.isArray(schema[0])) {
         return value.every((row,i) => Array.isArray(row) && row.length===schema[0].length &&
-          row.every((cell,j)=>validateValue(cell,(schema[i]??schema[0])[j])));
+          row.every((cell,j)=>validateValue(cell,(schema[i]??schema[0])[j],j===4 && Array.isArray(cell) ? maxDays : 100)));
       }
       return value.every((item,i)=>validateValue(item,schema[i]??schema[0]));
     }
@@ -158,6 +203,11 @@ function validate(inputData) {
         (key==='queries' && !value.every(row=>Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&Number.isFinite(row[1])))) {
         throw new Error('Проверьте поле «'+key+'»');
       }
+      if (key==='metrics' && value.some(metric=>!metric[4].length || metric[4].some(v=>v<0))) throw new Error('Для каждого графика нужно хотя бы одно неотрицательное значение.');
+      if ((key.endsWith('Points') && (!value.length || value.some(n=>n<0 || n>100))) ||
+          (['age','gender','places','traffic','queries','types'].includes(key) && value.some(row=>row.at(-1)<0 || row.at(-1)>100))) throw new Error('Проценты должны быть от 0 до 100.');
+      if (key==='gender' && value.reduce((sum,row)=>sum+row[1],0)>100.000001) throw new Error('В разделе «Пол» сумма долей больше 100%.');
+      if (key==='comments' && value.some(row=>row[1]<0)) throw new Error('Количество комментариев должно быть неотрицательным.');
       fields[key]=value;
     }
   }
@@ -180,17 +230,77 @@ export function openEditor(dialog) {
   dialog.oninput=event=>{
     const target=event.target;
     if (target.hasAttribute('data-status')) draft.settings.statusBar=target.checked;
+    if (target.dataset.day) {
+      get(draft,target.dataset.day)[Number(target.dataset.index)] = target.valueAsNumber;
+      const metricPath=target.dataset.day.slice(0,-2);
+      const [group,index]=metricPath.split('.metrics.');
+      updateAccountTotal(group,index);
+      write(draft,metricPath+'.5',[]);
+      dialog.querySelector('[data-path="'+target.dataset.day+'"]').value=get(draft,target.dataset.day).join(', ');
+      dialog.querySelector('[data-path="'+metricPath+'.5"]').value='';
+      return;
+    }
     if (!target.dataset.path) return;
     const value=target.value;
     const kind=target.dataset.kind;
     const parsed=kind==='number'? Number(value)||0 :
-      kind==='points'? value.split(',').map(x=>Number(x.trim())||0) :
-      kind==='labels'? value.split(', ').map(x=>x.trim()) : value;
+      kind==='points'? value.trim() ? value.split(',').map(x=>x.trim() ? Number(x.trim()) : NaN) : [] :
+      kind==='labels'? value.split(/,\s+/).map(x=>x.trim()).filter(Boolean) : value;
     write(draft,target.dataset.path,parsed);
     if (target.closest('[data-media]')) refreshPreview(target.closest('[data-media]').dataset.media);
   };
   dialog.onchange=async event=>{
     const field=event.target;
+    const group=field.dataset.start || field.dataset.days;
+    if (group) {
+      const data=get(draft,group);
+      if (field.dataset.start) data.graphStart=field.value;
+      else {
+        const n=field.valueAsNumber;
+        if (!Number.isInteger(n) || n<1 || n>maxDays) {
+          field.value=data.metrics[0][4].length;
+          status('Введите число дней от 1 до '+maxDays+'.');
+          return;
+        }
+        if (group!=='video') data.graphStart=graphStart(data);
+        for (const [index,metric] of data.metrics.entries()) {
+          if (metric[4].length===n) continue;
+          metric[4]=Array.from({length:n},(_,i)=>metric[4][i] ?? 0);
+          metric[5]=[];
+          updateAccountTotal(group,index);
+        }
+      }
+      data.metrics.forEach((_,i)=>syncMetric(group,i));
+      return;
+    }
+    const match=/^(.+)\.metrics\.(\d+)\.([14])$/.exec(field.dataset.path || '');
+    if (match) {
+      const [,owner,index,cell]=match;
+      const data=get(draft,owner);
+      const metric=data.metrics[index];
+      if (cell==='1') {
+        const integers = owner==='video' ? [0,4].includes(Number(index)) : Number(index)!==5;
+        metric[4]=rescaleValues(metric[4],headlineNumber(field.defaultValue),headlineNumber(field.value),integers,owner!=='video' || [0,1,4].includes(Number(index)));
+        if (owner==='video' && Number(index)===3) metric[4]=metric[4].map(n=>Math.min(n,100));
+        field.defaultValue=field.value;
+      } else if (owner!=='video') {
+        data.graphStart=graphStart(data);
+        updateAccountTotal(owner,index);
+      }
+      metric[5]=[];
+      syncMetric(owner,index);
+      return;
+    }
+    if (field.dataset.path==='video.likesPoints' || field.dataset.path==='video.duration') {
+      const points=draft.video.likesPoints;
+      const duration=Number.parseFloat(draft.video.duration.replace(',','.'));
+      const peak=points.indexOf(Math.max(...points));
+      if (peak>=0 && Number.isFinite(duration)) {
+        const second=Math.round(Math.round(duration)*peak/Math.max(1,points.length-1));
+        draft.video.highlightedAt=Math.floor(second/60)+':'+String(second%60).padStart(2,'0');
+        dialog.querySelector('[data-path="video.highlightedAt"]').value=draft.video.highlightedAt;
+      }
+    }
     const file=field.files?.[0];
     if (!file) return;
     try {
@@ -246,7 +356,10 @@ export function openEditor(dialog) {
         get(draft,button.dataset.remove).splice(Number(button.dataset.index),1);
         reopen();
       } else if (button.dataset.addPeriod) {
-        draft.periods[button.dataset.addPeriod]=structuredClone(draft.account);
+        const index=Number(button.dataset.addPeriod);
+        const period=structuredClone(accountPeriod(draft.account,draft.periods,index,parseInt(ranges[index],10)));
+        for (const metric of period.metrics) metric[4]=metric[4].map(value=>value ?? 0);
+        draft.periods[index]=period;
         reopen();
       } else if (button.dataset.resetPeriod) {
         delete draft.periods[button.dataset.resetPeriod];

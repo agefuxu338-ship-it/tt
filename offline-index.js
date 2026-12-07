@@ -1,5 +1,5 @@
 self.studioShell = {
-  "version": "4037bb7dc0de86b0363e",
+  "version": "4c932d509bf406c20d61",
   "files": [
     "app.js",
     "assets/analytics-back.png",
@@ -103,6 +103,7 @@ self.studioShell = {
     "assets/video.svg",
     "data.js",
     "editor.js",
+    "graphs.js",
     "index.html",
     "manifest.webmanifest",
     "media.js",

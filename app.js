@@ -1,5 +1,6 @@
 import { startPresentation, stopPresentation, restorePresentation } from './presentation.js';
 import { initial, accountTabs, videoTabs, ranges, upgradeLikesCurve } from './data.js';
+import { accountPeriod, axisNumber, dateAt, dayCount, metricData } from './graphs.js';
 import { openEditor } from './editor.js';
 import { closeMedia, getMedia, mediaReady, playMedia, positionVideo, prepareMedia } from './media.js';
 
@@ -241,8 +242,8 @@ const chartData = new WeakMap();
 let transition;
 let playerHistory = false;
 
-function chart(values, labels, dates, cls = '') {
-  const payload = esc(JSON.stringify({values, labels, dates}));
+function chart(values, labels, dates, cls = '', start = '', span = values.length-1) {
+  const payload = esc(JSON.stringify({values, labels, dates, start, span}));
   return '<div class="chart-wrap '+cls+'"><canvas class="chart" data-chart="' + payload + '" aria-label="График показателя"></canvas>'+
     '<div class="chart-guide" hidden><span class="chart-hairline"></span><span class="chart-marker"></span>'+
     '<div class="chart-tip"><strong></strong><span></span></div></div></div>';
@@ -267,20 +268,19 @@ function renderChart(canvas) {
   const left = timeline ? 9 : 5;
   const right = width - (timeline ? 36 : Math.max(15,axisWidth+10));
   const top = 14, bottom = height - (timeline ? 9 : 23);
-  const axis = Number(String(labels[0] ?? '').replaceAll(',', '').replace(/[^0-9.]/g, '')) *
-    (String(labels[0]).includes('K') ? 1000 : 1);
-  const max = Math.max(axis || 0, ...values, 1);
-  const points = values.map((value, i) => [
+  const max = Math.max(axisNumber(labels[0]) || 0,...values) || 1;
+  const points = values.map((value, i) => value===null ? null : [
     left + (right-left) * i / Math.max(1, values.length-1),
     bottom - (bottom-top) * value / max,
   ]);
+  const drawn = points.filter(Boolean);
   const path = () => {
     ctx.beginPath();
-    points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    drawn.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
   };
-  if (!likes) {
+  if (!likes && drawn.length>1) {
     path();
-    ctx.lineTo(right,bottom); ctx.lineTo(left,bottom); ctx.closePath();
+    ctx.lineTo(drawn.at(-1)[0],bottom); ctx.lineTo(drawn[0][0],bottom); ctx.closePath();
     const fill = ctx.createLinearGradient(0,top,0,bottom);
     fill.addColorStop(0,'#c7e2f6'); fill.addColorStop(1,'#ffffff');
     ctx.fillStyle = fill; ctx.fill();
@@ -288,8 +288,8 @@ function renderChart(canvas) {
   Object.assign(data,{points,top,bottom,left,right});
   ctx.fillStyle = '#888';
   ctx.strokeStyle = likes ? '#aaa' : '#d7d7d7';
-  labels.forEach((label, i) => {
-    const y = top + (bottom-top) * i / (labels.length === 4 ? 3 : labels.length);
+  labels.forEach(label => {
+    const y = bottom - (bottom-top)*axisNumber(label)/max;
     ctx.setLineDash(likes ? [1.5,1.8] : [1.5,1.5]);
     ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
     const labelX = likes ? width-9-ctx.measureText(label).width : right+4;
@@ -301,28 +301,9 @@ function renderChart(canvas) {
   const end = dates[1] ?? '';
   ctx.fillText(end,right-ctx.measureText(end).width,bottom+15);
   path(); ctx.strokeStyle = '#0677d8'; ctx.stroke();
-  if (values.length < 10) points.forEach(([x,y]) => {
+  if (drawn.length < 10 && !timeline) drawn.forEach(([x,y]) => {
     ctx.beginPath(); ctx.arc(x,y,1.8,0,Math.PI*2); ctx.fillStyle = 'white'; ctx.fill(); ctx.stroke();
   });
-}
-
-const months = ['янв','фев','мар','апр','май','июн','июл','авг','сент','окт','нояб','дек'];
-function pointDate(dates,index,total) {
-  const parse = text => {
-    const [day,month] = (text ?? '').trim().split(/\s+/);
-    const monthIndex = months.indexOf(month);
-    return monthIndex>=0 && Number(day)>0 ? Date.UTC(2026,monthIndex,Number(day)) : NaN;
-  };
-  const start = parse(dates[0]);
-  let end = parse(dates[1]);
-  const day = 864e5;
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return dates[index===0?0:1] ?? '';
-  if (end<start) {
-    const date=new Date(end);
-    end=Date.UTC(date.getUTCFullYear()+1,date.getUTCMonth(),date.getUTCDate());
-  }
-  const date=new Date(start+Math.round((end-start)/day * index/Math.max(1,total-1))*day);
-  return date.getUTCDate()+' '+months[date.getUTCMonth()];
 }
 
 function showChartPoint(canvas, index, details = true) {
@@ -340,7 +321,7 @@ function showChartPoint(canvas, index, details = true) {
   tip.hidden = !details;
   if (!details) return;
 
-  tip.firstElementChild.textContent = pointDate(data.dates,index,data.values.length);
+  tip.firstElementChild.textContent = dateAt(data.start,Math.round(index*data.span/Math.max(1,data.values.length-1)));
   tip.lastElementChild.textContent = new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(data.values[index]);
   const offset = canvas.clientWidth*.18;
   const tipX = x < canvas.clientWidth/2 ? x+offset : x-tip.offsetWidth-3;
@@ -396,6 +377,15 @@ function bindChart(canvas) {
   canvas.addEventListener('pointercancel',end);
 }
 
+function currentSeries(group,metric) {
+  const postDate = state.page==='video' && state.post ? accountData().posts[state.post]?.[2] : '';
+  return metricData(group,metric,postDate);
+}
+function seriesNote(metric,series) {
+  if (metric[4].length===7 && !config.video.graphStart) return 'График показывает тренд данных за последние 7 дней после публикации.';
+  return series.dates[1] ? 'График показывает тренд данных за период '+dayCount(metric[4].length)+' ('+series.dates.join(' – ')+').' : 'Данные за '+series.dates[0]+'.';
+}
+
 function metrics(group) {
   const options = group.metrics;
   const current = options[state.metric] ?? options[0];
@@ -406,14 +396,14 @@ function metrics(group) {
       '<span class="comparison">' + esc(comparison ? (delta ? '('+comparison+')' : comparison) : '−') + '</span></span>' : ''),
     'metric' + (i === state.metric ? ' selected' : '')
   )).join('');
-  const dates = account ? group.period.split(/\s+-\s+/) : ['3 июл','9 июл'];
+  const series = currentSeries(group,current);
   return card('Основные метрики',
-    caption(account ? group.period : 'Обновлено ' + group.updated) +
+    caption(account ? series.dates.filter(Boolean).join(' - ') || group.period : 'Обновлено ' + group.updated) +
     '<div class="metrics">' + grid + '</div>' +
-    chart(current[4], current[5], dates) +
+    chart(series.values,series.labels,series.dates,'',series.start,series.span) +
     (account ? '<button class="reward-details" data-action="info:Статистика наград"'+
       (state.metric===5?'':' hidden')+'>Посмотреть статистику наград</button>' : '') +
-    (!account ? '<div class="note">График показывает тренд данных за последние 7 дней после публикации.</div>' : '')
+    (!account ? '<div class="note">'+esc(seriesNote(current,series))+'</div>' : '')
   );
 }
 
@@ -430,7 +420,11 @@ function selectMetric(index, button) {
   const rewardDetails = card.querySelector('.reward-details');
   if (rewardDetails) rewardDetails.hidden = index !== 5;
   canvas.nextElementSibling.hidden = true;
-  Object.assign(data,{values:metric[4],labels:metric[5],points:[]});
+  const series = currentSeries(group,metric);
+  canvas.dataset.chart = JSON.stringify(series);
+  Object.assign(data,series,{points:[]});
+  if (state.page==='account') card.querySelector('.caption').innerHTML=labelInk('caption',series.dates.filter(Boolean).join(' - ') || group.period);
+  else card.querySelector('.note').textContent=seriesNote(metric,series);
   renderChart(canvas);
   if (!reducedMotion.matches) {
     canvas.getAnimations().forEach(animation=>animation.cancel());
@@ -439,11 +433,12 @@ function selectMetric(index, button) {
 }
 
 function horizontal(rows, mode = 'percent') {
+  const maxCount = mode==='count' ? Math.max(1,...rows.map(row=>row[1])) : 100;
   return '<div class="rows">' + rows.map(([label, amount]) => {
     const details = mode==='places' && ['Другие','Другое','Соединенные Штаты'].includes(label);
     const line = '<span class="row-label"><span>' + labelInk('row',label) + '</span><span>' +
       (mode === 'count' ? esc(amount) + icon('row-chevron') : (mode==='age'?esc(amount)+'%':labelInk('amount',percent(amount))) + (details?icon('row-chevron'):'')) +
-      '</span></span><span class="track"><i style="width:' + (mode === 'count' ? (amount > 0 ? 100 : 0) : clamp(amount)) + '%"></i></span>';
+      '</span></span><span class="track"><i style="width:' + clamp(100*amount/maxCount) + '%"></i></span>';
     if (details) return command('location:'+label,line,'bar-row location-row');
     return mode === 'count' ? command('info:' + label,line,'bar-row') : '<div class="bar-row">' + line + '</div>';
   }).join('') + '</div>';
@@ -488,7 +483,13 @@ function studio() {
     command('info:Начать творить',icon('studio-create')+'Начать творить','create-video')+'</div>';
 }
 
-const accountData = () => ({...config.account,...config.periods[state.range]});
+function rangeLabels() {
+  return ranges.map((label,i)=>{
+    const group=i===0 ? config.account : config.periods[i];
+    return group?.graphStart ? dayCount(group.metrics[0][4].length) : label;
+  });
+}
+const accountData = () => accountPeriod(config.account,config.periods,state.range,parseInt(ranges[state.range],10));
 
 function content() {
   const entries = accountData().posts.map((post,i) => ({post,i}));
@@ -497,7 +498,7 @@ function content() {
   if (state.rank === 1) entries.sort((a,b)=>b.i-a.i);
   const list = entries.map(({post:[name,views,date,src],i},rank) =>
     command('post:'+i, '<span class="rank">' + (rank+1) + '</span>' + image(src,'Превью публикации') +
-      '<span class="post-copy"><b>' + labelInk('post',name) + '</b><span>Просмотров за послед. ' + esc(ranges[state.range]) +
+      '<span class="post-copy"><b>' + labelInk('post',name) + '</b><span>Просмотров за послед. ' + esc(rangeLabels()[state.range]) +
       ': ' + esc(views) + '</span><small>Опубликовано ' + esc(date) + '</small></span>','post')).join('');
   return card('Ваши лучшие публикации',
     tabs(['Больше всего просмотров','Больше всего новых зрителей','Больше всего лайков'],state.rank,'rank','sort') + list);
@@ -526,7 +527,7 @@ function inspiration() {
 
 function viewers(data) {
   const halves = data.types.map(([left,right,amount]) =>
-    '<div class="split"><span class="row-label"><span>'+clamp(amount)+'%</span><span>'+(100-clamp(amount))+
+    '<div class="split"><span class="row-label"><span>'+clamp(amount)+'%</span><span>'+(Number((100-clamp(amount)).toFixed(4)))+
     '%</span></span><span class="track"><i style="width:'+clamp(amount)+'%"></i></span><span class="row-label"><span>'+
     labelInk('row',left)+'</span><span>'+labelInk('row',right)+'</span></span></div>').join('');
   const colors = ['#0076d7','#7fbae6','#c9e0f6'];
@@ -535,8 +536,8 @@ function viewers(data) {
     const row = '<span><i class="gender-dot" style="background:'+colors[i%colors.length]+'"></i>'+labelInk('legend',label)+'</span><span>'+clamp(amount)+'%'+(other?icon('row-chevron'):'')+'</span>';
     return other ? command('info:Другое',row,'row-label') : '<div class="row-label">'+row+'</div>';
   }).join('');
-  return card('Всего зрителей','<strong class="big">'+labelInk('figure',data.viewers)+'</strong><p class="change"><b>'+icon('analytics-up')+' '+
-    esc(data.viewersChange)+'</b>  (в сравнении со вчерашним днем)</p>') +
+  return card('Всего зрителей','<strong class="big">'+labelInk('figure',data.viewers)+'</strong>'+(data.viewersChange?'<p class="change"><b>'+icon('analytics-up')+' '+
+    esc(data.viewersChange)+'</b>  (в сравнении со вчерашним днем)</p>':'')) +
     card('Типы зрителей',halves) +
     card('Пол','<canvas class="gender" data-gender="'+esc(JSON.stringify(data.gender.map(x=>Number(x[1]))))+
     '" aria-label="Распределение зрителей по полу"></canvas><div class="gender-legend">'+gender+'</div>',false) +
@@ -547,11 +548,12 @@ function miniVideo(data, mode) {
   const retention = mode === 'retention';
   const poster = retention ? data.retentionImage : data.likesImage;
   const points = retention ? data.retentionPoints : data.likesPoints;
-  const duration = Math.max(1,Math.ceil(parseFloat(String(data.duration).replace(',','.')) || 113));
+  const ceiling = retention ? 100 : Math.min(100,Math.max(20,Math.ceil(Math.max(0,...points)/20)*20));
+  const duration = Math.max(1,Math.round(parseFloat(String(data.duration).replace(',','.')) || 113));
   return '<div class="timeline"><div class="frame-preview">' + image(poster,'Кадр из видео') +
     '<video class="inline-video" playsinline preload="metadata" hidden></video>' +
     command('inline',icon('inline-play'),'play-clip'+(poster===initial.video.likesImage?' poster-has-play':''),'Воспроизвести видео') +
-    '</div>' + chart(points,['100%','50%'],['',''],retention?'mini-chart':'mini-chart likes-chart') +
+    '</div>' + chart(points,[ceiling+'%',ceiling/2+'%'],['',''],retention?'mini-chart':'mini-chart likes-chart') +
     '<input class="scrub" type="range" min="0" step="any" max="'+duration+'" value="0" aria-label="Позиция видео">' +
     '<div class="row-label times"><span>00:00 ('+esc(points[0]??0)+'%)</span><span>'+timeLabel(duration)+'</span></div></div>';
 }
@@ -560,7 +562,7 @@ function videoContent() {
   const data = config.video;
   if (state.video === 0) return inspiration();
   if (state.video === 2) return viewers(data);
-  if (state.video === 3) return card('Самые частые слова в комментариях',horizontal(data.comments,'count')) +
+  if (state.video === 3) return card('Самые частые слова в комментариях',data.comments.length ? horizontal(data.comments,'count') : caption('Аналитические данные о самых часто используемых словах пока не готовы. Зайдите позже.')) +
     card('Лайки',caption('Большинство зрителей поставили лайк этому видео на отметке ' + data.highlightedAt +
       '. Узнайте, какой момент понравился зрителям.') + miniVideo(data,'likes'));
   return metrics(data) + card('Коэффициент удержания',
@@ -583,18 +585,21 @@ function videoHeader() {
 
 function drawGender(canvas) {
   const values = JSON.parse(canvas.dataset.gender);
-  const sum = values.reduce((a,b)=>a+b,0) || 1;
+  const sum = Math.max(100,values.reduce((a,b)=>a+b,0));
   const dpr = devicePixelRatio;
   canvas.width = 164 * dpr; canvas.height = 85 * dpr;
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr,dpr);
   ctx.lineWidth = 28;
+  ctx.strokeStyle='#e2e2e2';
+  ctx.beginPath(); ctx.arc(82,82,67,Math.PI,2*Math.PI); ctx.stroke();
+  const last = values.findLastIndex(value=>value>0);
   let start = Math.PI;
   for (const [i,value] of values.entries()) {
     const end = start + Math.PI * value / sum;
-    if (end > start + .014) {
+    if (end > start) {
       ctx.strokeStyle = ['#0076d7','#7fbae6','#c9e0f6'][i%3];
-      ctx.beginPath(); ctx.arc(82,82,67,start,end-.014); ctx.stroke();
+      ctx.beginPath(); ctx.arc(82,82,67,start,end-(i===last ? 0 : Math.min(.014,(end-start)/4))); ctx.stroke();
     }
     start = end;
   }
@@ -636,7 +641,7 @@ export function render({keepScroll = false} = {}) {
     (studioPage ? command('menu',icon('studio-settings'),'menu','Меню') : command('menu','','menu hidden-menu','Меню')) +
     '</header><div class="scroll"><div class="intro">'+(page==='video' && !sectionPending ? videoHeader() : '')+'</div>' +
     (state.loading === 'opening' || sectionPending ? '' : '<div class="sticky">' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>') +
-    (showRanges ? tabs(ranges,state.range,'range','pills ranges') : '') +
+    (showRanges ? tabs(rangeLabels(),state.range,'range','pills ranges') : '') +
     '<div class="panes"><div class="body '+page+(state.loading?' loading-'+state.loading:'')+'">'+
     (state.loading?loader:pageContent())+'</div></div></div>';
   app.querySelector('.scroll').scrollTop = scroll;
@@ -703,7 +708,7 @@ function selectTab(tab, animateTab = true) {
   const rangesRow = app.querySelector('.ranges');
   if (page==='account' && tab===0) rangesRow?.remove();
   if (page==='account' && tab!==0 && !rangesRow) {
-    panes.insertAdjacentHTML('beforebegin',tabs(ranges,state.range,'range','pills ranges'));
+    panes.insertAdjacentHTML('beforebegin',tabs(rangeLabels(),state.range,'range','pills ranges'));
   }
   const body = document.createElement('div');
   body.className = 'body '+page;
@@ -956,7 +961,7 @@ app.addEventListener('click', async event => {
         if (action==='range') revealMetrics(body);
         if (!reducedMotion.matches) body.animate([{opacity:.55},{opacity:1}],{duration:150,easing:'ease-out'});
       }
-      if (action==='range' && number===4) info('Период','Подпись и показатели периода можно изменить в настройках.');
+      if (action==='range' && number===4 && !config.periods[4]) info('Период','Подпись и показатели периода можно изменить в настройках.');
       break;
     }
     case 'metric': selectMetric(number,button); break;
