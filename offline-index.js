@@ -1,9 +1,11 @@
 self.studioShell = {
-  "version": "cd6c9495c620a90949a9",
+  "version": "ade62c131fac7a378275",
   "files": [
     "app.js",
     "assets/analytics-back.png",
     "assets/analytics-info.png",
+    "assets/analytics-ink.webp",
+    "assets/analytics-poster.webp",
     "assets/analytics-up.png",
     "assets/arrow-left.svg",
     "assets/bookmark.svg",
@@ -98,6 +100,7 @@ self.studioShell = {
     "assets/studio-tool-2.png",
     "assets/studio-tool-3.png",
     "assets/studio-trend.png",
+    "assets/video-cover-native.webp",
     "assets/video-reference.jpg",
     "assets/video.jpg",
     "assets/video.svg",

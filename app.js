@@ -218,7 +218,65 @@ const analyticsInk = {
   }
 };
 
+const referenceInk = {
+  "heading": {
+    "Коэффициент удержания": [610, 45, 0]
+  },
+  "retention": {
+    "В среднем, зрители смотрели ваше видео на 24%.": [866, 79, 47]
+  },
+  "body": {
+    "Большинство зрителей прекратили просмотр на отметке 0:02. Узнайте, с какого момента они потеряли интерес к вашему видео.": [901, 138, 128]
+  },
+  "note": {
+    "График показывает тренд данных за последние 7 дней после публикации.": [785, 73, 268]
+  },
+  "updated": {
+    "Обновлено 06.12.2026.": [401, 29, 343]
+  },
+  "figure": {
+    "306.4K": [212, 49, 374],
+    "3156 ч.:51 мин.": [373, 39, 425]
+  },
+  "counter": {
+    "306K": [98, 29, 466],
+    "8,111": [79, 36, 497],
+    "110": [57, 29, 535],
+    "383": [72, 29, 566],
+    "1,189": [89, 36, 597]
+  },
+  "amount": {
+    "75.7%": [109, 29, 635],
+    "12.4%": [112, 29, 666],
+    "11.2%": [103, 29, 697],
+    "0.7%": [88, 29, 728],
+    "0.0%": [91, 29, 759],
+    "6.9%": [90, 29, 790],
+    "6.3%": [93, 29, 821],
+    "6.2%": [92, 29, 852],
+    "3.1%": [83, 29, 883],
+    "2.9%": [90, 29, 914]
+  },
+  "age": {
+    "32%": [82, 29, 945],
+    "34%": [84, 29, 976],
+    "15%": [75, 29, 1007],
+    "10%": [76, 29, 1038],
+    "9%": [57, 29, 1069]
+  },
+  "gender": {
+    "55%": [82, 29, 1100],
+    "42%": [82, 29, 1131],
+    "3%": [58, 29, 1162]
+  }
+};
+
 function labelInk(role, text) {
+  const tile=referenceInk[role]?.[text];
+  if (tile) {
+    const [w,h,y]=tile;
+    return '<i class="native-label reference-ink" style="--ink-w:'+w/3+'px;--ink-h:'+h/3+'px;--ink-y:'+(-y/3)+'px">'+esc(text)+'</i>';
+  }
   const analytics = analyticsInk[role]?.[text];
   const size = analytics ?? lettering[role]?.[text];
   if (!Array.isArray(size)) return esc(text);
@@ -234,7 +292,7 @@ const tabs = (names, current, action, cls = 'tabs') =>
   '<div class="' + cls + '" role="group">' + names.map((name, i) =>
     command(action + ':' + i, labelInk(tabLettering[action],name)+(action==='tab' && i===current?'<span class="tab-indicator"></span>':''), i === current ? 'active' : '')
   ).join('') + '</div>';
-const caption = (text) => '<p class="caption">' + labelInk('caption',text) + '</p>';
+const caption = (text) => '<p class="caption">' + labelInk(referenceInk.body[text]?'body':'caption',text) + '</p>';
 const percent = (n) => (Math.round(Number(n) * 10) / 10).toFixed(1) + '%';
 const clamp = (n) => Math.min(100, Math.max(0, Number(n) || 0));
 const state = {page:'studio', studio:0, account:1, video:1, range:0, rank:0, metric:0, loading:false, post:0, inspire:0};
@@ -268,7 +326,13 @@ function renderChart(canvas) {
   const left = timeline ? 9 : 5;
   const right = width - (timeline ? 36 : Math.max(15,axisWidth+10));
   const top = 14, bottom = height - (timeline ? 9 : 23);
-  const max = Math.max(axisNumber(labels[0]) || 0,...values) || 1;
+  const topLabel = axisNumber(labels[0]) || 0;
+  // A rounded '19K' label can stand for 19,695 when the lower tick is 6,565.
+  const exactTick = axisNumber(labels[2]);
+  const evenlySpaced = labels.length===3 && topLabel>0 && exactTick>0 &&
+    /[KК]/i.test(labels[0]) && /[KК]/i.test(labels[1]) && !/[KMBКМ]/i.test(labels[2]) &&
+    Math.abs(topLabel-exactTick*3)<1000 && Math.abs(axisNumber(labels[1])-exactTick*2)<1000;
+  const max = Math.max(evenlySpaced ? exactTick*3 : topLabel,...values) || 1;
   const points = values.map((value, i) => value===null ? null : [
     left + (right-left) * i / Math.max(1, values.length-1),
     bottom - (bottom-top) * value / max,
@@ -289,11 +353,11 @@ function renderChart(canvas) {
   Object.assign(data,{points,top,bottom,left,right});
   ctx.fillStyle = '#888';
   ctx.strokeStyle = likes ? '#aaa' : '#d7d7d7';
-  labels.forEach(label => {
-    const y = bottom - (bottom-top)*axisNumber(label)/max;
+  labels.forEach((label,i) => {
+    const y = evenlySpaced ? top+(bottom-top)*i/3 : bottom - (bottom-top)*axisNumber(label)/max;
     ctx.setLineDash(likes ? [1.5,1.8] : [1.5,1.5]);
     ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
-    const labelX = likes ? width-9-ctx.measureText(label).width : right+4;
+    const labelX = width-(timeline ? 9 : 2)-ctx.measureText(label).width;
     ctx.fillText(label,labelX,y+3);
   });
   ctx.setLineDash([]);
@@ -410,12 +474,12 @@ function metrics(group) {
   )).join('');
   const series = currentSeries(group,current);
   return card('Основные метрики',
-    caption(account ? series.dates.filter(Boolean).join(' - ') || group.period : 'Обновлено ' + group.updated) +
+    (account ? caption(series.dates.filter(Boolean).join(' - ') || group.period) : '<p class="caption">'+labelInk('updated','Обновлено '+group.updated)+'</p>') +
     '<div class="metrics">' + grid + '</div>' +
     chart(series.values,series.labels,series.dates,'',series.start,series.span) +
     (account ? '<button class="reward-details" data-action="info:Статистика наград"'+
       (state.metric===5?'':' hidden')+'>Посмотреть статистику наград</button>' : '') +
-    (!account ? '<div class="note">'+esc(seriesNote(current,series))+'</div>' : '')
+    (!account ? '<div class="note">'+labelInk('note',seriesNote(current,series))+'</div>' : '')
   );
 }
 
@@ -436,7 +500,7 @@ function selectMetric(index, button) {
   canvas.dataset.chart = JSON.stringify(series);
   Object.assign(data,series,{points:[]});
   if (state.page==='account') card.querySelector('.caption').innerHTML=labelInk('caption',series.dates.filter(Boolean).join(' - ') || group.period);
-  else card.querySelector('.note').textContent=seriesNote(metric,series);
+  else card.querySelector('.note').innerHTML=labelInk('note',seriesNote(metric,series));
   renderChart(canvas);
   if (!reducedMotion.matches) {
     canvas.getAnimations().forEach(animation=>animation.cancel());
@@ -446,10 +510,10 @@ function selectMetric(index, button) {
 
 function horizontal(rows, mode = 'percent') {
   const maxCount = mode==='count' ? Math.max(1,...rows.map(row=>row[1])) : 100;
-  return '<div class="rows">' + rows.map(([label, amount]) => {
+  return '<div class="rows" data-bars="'+mode+'">' + rows.map(([label, amount]) => {
     const details = mode==='places' && ['Другие','Другое','Соединенные Штаты'].includes(label);
     const line = '<span class="row-label"><span>' + labelInk('row',label) + '</span><span>' +
-      (mode === 'count' ? esc(amount) + icon('row-chevron') : (mode==='age'?esc(amount)+'%':labelInk('amount',percent(amount))) + (details?icon('row-chevron'):'')) +
+      (mode === 'count' ? esc(amount) + icon('row-chevron') : (mode==='age'?labelInk('age',amount+'%'):labelInk('amount',percent(amount))) + (details?icon('row-chevron'):'')) +
       '</span></span><span class="track"><i style="width:' + clamp(100*amount/maxCount) + '%"></i></span>';
     if (details) return command('location:'+label,line,'bar-row location-row');
     return mode === 'count' ? command('info:' + label,line,'bar-row') : '<div class="bar-row">' + line + '</div>';
@@ -542,10 +606,10 @@ function viewers(data) {
     '<div class="split"><span class="row-label"><span>'+clamp(amount)+'%</span><span>'+(Number((100-clamp(amount)).toFixed(4)))+
     '%</span></span><span class="track"><i style="width:'+clamp(amount)+'%"></i></span><span class="row-label"><span>'+
     labelInk('row',left)+'</span><span>'+labelInk('row',right)+'</span></span></div>').join('');
-  const colors = ['#0076d7','#7fbae6','#c9e0f6'];
+  const colors = ['#0075dc','#7ebaec','#cde3f8'];
   const gender = data.gender.map(([label,amount],i)=>{
     const other = label==='Другое';
-    const row = '<span><i class="gender-dot" style="background:'+colors[i%colors.length]+'"></i>'+labelInk('legend',label)+'</span><span>'+clamp(amount)+'%'+(other?icon('row-chevron'):'')+'</span>';
+    const row = '<span><i class="gender-dot" style="background:'+colors[i%colors.length]+'"></i>'+labelInk('legend',label)+'</span><span>'+labelInk('gender',clamp(amount)+'%')+(other?icon('row-chevron'):'')+'</span>';
     return other ? command('info:Другое',row,'row-label') : '<div class="row-label">'+row+'</div>';
   }).join('');
   return card('Всего зрителей','<strong class="big">'+labelInk('figure',data.viewers)+'</strong>'+(data.viewersChange?'<p class="change"><b>'+icon('analytics-up')+' '+
@@ -562,7 +626,7 @@ function miniVideo(data, mode) {
   const points = retention ? data.retentionPoints : data.likesPoints;
   const ceiling = retention ? 100 : Math.min(100,Math.max(20,Math.ceil(Math.max(0,...points)/20)*20));
   const duration = Math.max(1,Math.round(parseFloat(String(data.duration).replace(',','.')) || 113));
-  return '<div class="timeline"><div class="frame-preview">' + image(poster,'Кадр из видео') +
+  return '<div class="timeline"><div class="frame-preview">' + image(poster==='./assets/likes.jpg'?'./assets/analytics-poster.webp':poster,'Кадр из видео') +
     '<video class="inline-video" playsinline disablepictureinpicture disableremoteplayback preload="metadata" hidden></video>' +
     command('inline',icon('inline-play'),'play-clip'+(poster===initial.video.likesImage?' poster-has-play':''),'Воспроизвести видео') +
     '</div>' + chart(points,[ceiling+'%',ceiling/2+'%'],['',''],retention?'mini-chart':'mini-chart likes-chart') +
@@ -578,7 +642,7 @@ function videoContent() {
     card('Лайки',caption('Большинство зрителей поставили лайк этому видео на отметке ' + data.highlightedAt +
       '. Узнайте, какой момент понравился зрителям.') + miniVideo(data,'likes'));
   return metrics(data) + card('Коэффициент удержания',
-    '<p class="retention-copy">В среднем, зрители смотрели ваше видео на ' + esc(data.retention) + '.</p>' +
+    '<p class="retention-copy">' + labelInk('retention','В среднем, зрители смотрели ваше видео на '+data.retention+'.') + '</p>' +
     caption('Большинство зрителей прекратили просмотр на отметке 0:02. Узнайте, с какого момента они потеряли интерес к вашему видео.') +
     miniVideo(data,'retention')) + sourceCards(data);
 }
@@ -587,12 +651,13 @@ function videoHeader() {
   const {thumbnail,duration,posted,counters} = config.video;
   const selectedPost = state.post ? accountData().posts[state.post] : null;
   const poster = selectedPost?.[3] ?? thumbnail;
-  const stamp = duration ? '<span>'+esc(duration)+'</span>' : '';
+  const stockCover = poster==='./assets/video.jpg' && duration==='112.60 с.';
+  const stamp = !stockCover && duration ? '<span>'+esc(duration)+'</span>' : '';
   return '<div class="video-head">' +
-    command('clip',image(poster,'Превью видео')+stamp,'video-cover','Воспроизвести видео') +
+    command('clip',image(stockCover?'./assets/video-cover-native.webp':poster,'Превью видео')+stamp,'video-cover','Воспроизвести видео') +
     caption('Опубликовано '+(selectedPost?.[2] ?? posted)) +
     '<div class="counters">'+counters.map((n,i)=>'<div>'+image('./assets/counter-'+i+'.png','')+
-      '<span>'+esc(n)+'</span></div>').join('')+'</div></div>';
+      '<span>'+labelInk('counter',n)+'</span></div>').join('')+'</div></div>';
 }
 
 function drawGender(canvas) {
@@ -610,7 +675,7 @@ function drawGender(canvas) {
   for (const [i,value] of values.entries()) {
     const end = start + Math.PI * value / sum;
     if (end > start) {
-      ctx.strokeStyle = ['#0076d7','#7fbae6','#c9e0f6'][i%3];
+      ctx.strokeStyle = ['#0075dc','#7ebaec','#cde3f8'][i%3];
       ctx.beginPath(); ctx.arc(82,82,67,start,end-(i===last ? 0 : Math.min(.014,(end-start)/4))); ctx.stroke();
     }
     start = end;

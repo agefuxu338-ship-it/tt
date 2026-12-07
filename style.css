@@ -414,3 +414,65 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .daily-editor { margin: 8px 0 12px; }
 .daily-editor summary { cursor: pointer; font-weight: 500; }
 .daily-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+
+/* Redmi video analytics uses a 1080-pixel grid at three pixels per layout unit. */
+.reference-ink { background: currentColor; mask: url('./assets/analytics-ink.webp') 0 var(--ink-y) / 300.333333px auto no-repeat; }
+.body.video { padding-inline: 7.333333px; --blue: #0075dc; color: #000; }
+.video .card { padding-inline: 14.666667px; }
+.video .caption { color: #858585; }
+.video .card:has(.metrics) { padding-top: 18.667px; padding-bottom: 18.667px; }
+.video .metrics { gap: 7.333333px; }
+.video .metrics .metric { padding-inline: 12px 10px; }
+.video .metric { min-height: 69.333333px; padding: 10px 11px 11px; border: 0; box-shadow: inset 0 0 0 .333333px #dedede; }
+.video .metric strong { margin-top: .666667px; }
+.video .metric.selected { box-shadow: inset 0 0 0 .333333px #3a6790; }
+.video-cover { width: 73.333333px; height: 98.333333px; }
+.video-cover:has(img[src$="video-cover-native.webp"]) { border-radius: 0; }
+.video-head { padding-bottom: 10px; }
+.counters span { line-height: 17px; }
+.counters span .reference-ink { vertical-align: text-top; margin-top: 3px; }
+.video .note { margin-top: 8.667px; padding: 12px 14.667px; border-radius: 6px; color: #545454; line-height: 14px; }
+.video .note .reference-ink, .retention-copy .reference-ink, .retention-copy + .caption .reference-ink { display: block; }
+.video .card:has(.retention-copy) { padding-top: 19px; }
+.retention-copy { margin: 17px 0 12px; font-weight: 500; line-height: 16.667px; }
+.retention-copy + .caption { line-height: 16.667px; }
+.video .frame-preview { width: 151.333333px; max-width: 100%; margin-top: 20px; border-radius: 0; }
+.video .frame-preview > img { aspect-ratio: 454 / 726; border-radius: 0; }
+.video .track { background: #e1e1e1; }
+.video .rows .track, .video .split .track { height: 9.333333px; }
+.video .rows .bar-row { margin-bottom: 15.666667px; }
+.video .rows .bar-row:last-child { margin-bottom: 0; }
+.video .split .track { background: #7ebaec; }
+.video .card:has([data-bars="percent"]) { padding-top: 20px; padding-bottom: 29.667px; }
+.video .card:has([data-bars="places"]) { padding-top: 19px; }
+.video .card:has(.likes-chart) { padding-top: 17.333px; }
+.video .card:has(.bar-row[data-action^="info:"]) + .card > .caption { margin-top: 18px; }
+.video .card:has(.gender) { padding-top: 19px; padding-bottom: 15px; }
+.scrub::-moz-range-track { height: 4px; background: transparent; }
+.scrub::-moz-range-progress { background: transparent; }
+.scrub::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: white; box-shadow: 0 3px 8px #0003, 0 0 2px #0002; }
+.timeline .times > :last-child { font-weight: inherit; }
+
+.video .card h2 { position: relative; left: .667px; }
+.video .big { margin-top: 2px; }
+.video .big + .change { margin-top: 4px; }
+.video .gender-legend .row-label > span { transform: translateY(1.667px); }
+.video .gender-legend .gender-dot { margin-right: 13px; }
+.video .split .track { margin-top: 6.333px; margin-bottom: 6.333px; }
+.video .split { margin-top: 13.667px; }
+.video .split + .split { margin-top: 21.333px; }
+.video .card:has(.split) { padding-bottom: 17.333px; }
+.video .card:has(.metrics) .chart-wrap { margin-top: 10.667px; }
+.video-head .caption { position: relative; top: .667px; }
+.video .mini-chart .chart-marker { width: 9px; height: 9px; }
+.sticky:has(.tabs:not(.studio-tabs))::after { content: ''; pointer-events: none; position: absolute; inset: 0 0 1px auto; width: 12px; background: linear-gradient(to right,transparent,var(--surface)); }
+
+#app:has(.video-head) .toolbar { min-height: 49.667px; }
+#app:has(.video-head) .toolbar .back .icon { translate: -1px 0; }
+#app:has(.video-head) .tabs { padding-left: 15.333px; }
+.video-head { padding-top: 17.667px; }
+.video .card:has(.likes-chart) .caption .native-label { left: 1px; }
+.video .card:has(.metrics) .note .reference-ink { top: 1.667px; }
+.video .row-label > span:last-child .reference-ink { translate: -1px -.667px; }
+.video .card:has([data-bars="age"]) .track { translate: 0 .667px; }
+.video .card:has([data-bars="places"]) .row-label > span:first-child { translate: .667px 0; }

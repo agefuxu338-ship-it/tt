@@ -40,8 +40,8 @@ export const initial = {
     duration: '112.60 с.',
     graphStart: '',
     posted: '3 июл 2026, 17:03',
-    updated: '05.12.2026.',
-    counters: ['306K','8,110','110','383','1,189'],
+    updated: '06.12.2026.',
+    counters: ['306K','8,111','110','383','1,189'],
     recommendations: [
       ['Date night chocolate 🍫 💔 #datenight #chocolate #datenig…', '3.1M', 'SpicyMoustache', './assets/inspiration-cover-0.png', './assets/inspiration-avatar-0.png'],
       ['it is a clear violation of SUS Law 13　 #football #var #funny #sports', '3M', 'Matty FC', './assets/inspiration-cover-1.png', './assets/inspiration-avatar-1.png'],
@@ -62,10 +62,10 @@ export const initial = {
     likesImage: './assets/likes.jpg',
     // One sample per second from the 1:53 engagement timeline.
     likesPoints: [83,2,2,0,2,2,...Array(26).fill(0),1,...Array(81).fill(0)],
-    traffic: [['Для вас',75.7],['Другое',12.4],['Поиск',11.1],['Личный профиль',0.7],['Подписки',0],['Звук',0]],
-    queries: [['чернобыль',7],['припять',6.3],['монстры припяти',6.1],['чернобыль сейчас 2026',3.1],['припять город чернобыль',3]],
-    viewers: '306.1K',
-    viewersChange: '+186',
+    traffic: [['Для вас',75.7],['Другое',12.4],['Поиск',11.2],['Личный профиль',0.7],['Подписки',0],['Звук',0]],
+    queries: [['чернобыль',6.9],['припять',6.3],['монстры припяти',6.2],['чернобыль сейчас 2026',3.1],['припять город чернобыль',2.9]],
+    viewers: '306.4K',
+    viewersChange: '+242',
     types: [['Новые зрители','Вернувшиеся зрители',97],['Не подписчики','Подписчики',100]],
     gender: [['Мужской',55],['Женский',42],['Другое',3]],
     age: [['18 - 24',32],['25 - 34',34],['35 - 44',15],['45 - 54',10],['55+',9]],
@@ -92,7 +92,14 @@ export function upgradeCurves(saved) {
   if (saved?.video?.retentionPoints?.join?.(',') === '100,70,53,45,38,34,32,29,27,26,25,24,23,22,21,20,19,18,17,16,15,15,14,14,14,13,13,13,12,12,11,0') {
     saved.video.retentionPoints = [...initial.video.retentionPoints];
   }
-  const values = saved?.video?.likesPoints;
+  const video=saved?.video;
+  if (video?.updated==='05.12.2026.' && video.viewers==='306.1K' && video.viewersChange==='+186' &&
+      JSON.stringify(video.counters)===JSON.stringify(['306K','8,110','110','383','1,189']) &&
+      JSON.stringify(video.traffic)===JSON.stringify([['Для вас',75.7],['Другое',12.4],['Поиск',11.1],['Личный профиль',0.7],['Подписки',0],['Звук',0]]) &&
+      JSON.stringify(video.queries)===JSON.stringify([['чернобыль',7],['припять',6.3],['монстры припяти',6.1],['чернобыль сейчас 2026',3.1],['припять город чернобыль',3]])) {
+    for (const key of ['updated','viewers','viewersChange','counters','traffic','queries']) video[key]=structuredClone(initial.video[key]);
+  }
+  const values = video?.likesPoints;
   if (!saved?.settings?.likesCurveVersion && Array.isArray(values) &&
       values.join(',') === '83,22,19,16,15,13,12,11,10,9,8,7,6,5,4') {
     saved.video.likesPoints = [...initial.video.likesPoints];
