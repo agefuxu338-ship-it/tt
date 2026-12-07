@@ -425,7 +425,18 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .video .metrics .metric { padding-inline: 12px 10px; }
 .video .metric { min-height: 69.333333px; padding: 10px 11px 11px; border: 0; box-shadow: inset 0 0 0 .333333px #dedede; }
 .video .metric strong { margin-top: .666667px; }
-.video .metric.selected { box-shadow: inset 0 0 0 .333333px #3a6790; }
+.video .metric.selected { box-shadow: inset 0 0 0 .333333px #1688c4; }
+.video .metrics + .chart-wrap .chart-marker { width: 9px; height: 9px; }
+.video .metrics + .chart-wrap .chart-hairline { width: .666667px; background: #64a7d6; }
+.video .metrics + .chart-wrap .chart-tip {
+  min-width: max-content;
+  white-space: nowrap;
+  font: 400 11px/15px 'TikTok Sans', sans-serif;
+  font-variation-settings: 'opsz' 12, 'wdth' 100;
+  color: #141414;
+}
+.video .metrics + .chart-wrap .chart-tip > * { padding: 5.5px 7px; }
+.video .metrics + .chart-wrap .chart-tip strong { font-weight: 500; }
 .video-cover { width: 73.333333px; height: 98.333333px; }
 .video-cover:has(img[src$="video-cover-native.webp"]) { border-radius: 0; }
 .video-head { padding-bottom: 10px; }

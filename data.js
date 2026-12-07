@@ -50,11 +50,11 @@ export const initial = {
       ['Who said Christmas decorations were only for the tree? 🎄 Sourd…', '169.4K', 'halina_valynets', './assets/inspiration-cover-4.png', './assets/inspiration-avatar-4.png'],
     ],
     metrics: [
-      ['Просмотры видео','306K','','',[8100,165,170,191,450,5600,17100],['19K','13K','6,565']],
-      ['Общее время просмотра','3156 ч.:51 мин.','','',[39,0,0,0,2,35,183],['192.97','128.64','64.32','0.00']],
-      ['Среднее время просмотра','26.7 с.','','',[21,31,21,39,29,29,31],['51','34','17']],
-      ['Просмотрели видео полностью','25.11%','','',[17,25,17,25,23,22,25],['26.2%','17.5%','8.7%']],
-      ['Новые подписчики','870','','',[0,0,0,0,0,0,0],['3','2','1']],
+      ['Просмотры видео','306K','','',[8100,220,220,260,510,5500,17240],['19K','13K','6,565']],
+      ['Общее время просмотра','3159 ч.:27 мин.','','',[53.8,2.2,1.5,13960/3600,4.7,185581/3600,168+50/60],['192.97','128.64','64.32','0.00']],
+      ['Среднее время просмотра','26.7 с.','','',[23.9,35.9,23.9,44.7,33.2,33.5,35.4],['51','34','17']],
+      ['Просмотрели видео полностью','25.11%','','',[15.6,22.75,16.2,23,21.58,20.5,22.75],['26.2%','17.5%','8.7%','0%']],
+      ['Новые подписчики','871','','',[0,0,0,0,0,0,0],['3','2','1']],
     ],
     retention: '24%',
     retentionImage: './assets/likes.jpg',
@@ -74,7 +74,7 @@ export const initial = {
     highlightedAt: '0:00',
   },
   periods: {},
-  settings: {playOnLaunch:false, likesCurveVersion: 2, motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
+  settings: {playOnLaunch:false, metricVersion: 2, likesCurveVersion: 2, motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
 };
 
 export const accountTabs = ['Вдохновение','Обзор','Контент','Зрители','Подписчики'];
@@ -93,6 +93,21 @@ export function upgradeCurves(saved) {
     saved.video.retentionPoints = [...initial.video.retentionPoints];
   }
   const video=saved?.video;
+  if (video && Array.isArray(video.metrics) && !saved.settings?.metricVersion) {
+    const oldPoints = [
+      [8100,165,170,191,450,5600,17100], [39,0,0,0,2,35,183],
+      [21,31,21,39,29,29,31], [17,25,17,25,23,22,25],
+    ];
+    oldPoints.forEach((points,index)=>{
+      const metric = video.metrics[index];
+      if (JSON.stringify(metric?.[4])===JSON.stringify(points)) metric[4]=[...initial.video.metrics[index][4]];
+    });
+    if (video.metrics[1]?.[1]==='3156 ч.:51 мин.') video.metrics[1][1]=initial.video.metrics[1][1];
+    if (video.metrics[4]?.[1]==='870') video.metrics[4][1]=initial.video.metrics[4][1];
+    if (JSON.stringify(video.metrics[3]?.[5])===JSON.stringify(['26.2%','17.5%','8.7%'])) video.metrics[3][5]=[...initial.video.metrics[3][5]];
+    saved.settings ??= {};
+    saved.settings.metricVersion=initial.settings.metricVersion;
+  }
   if (video?.updated==='05.12.2026.' && video.viewers==='306.1K' && video.viewersChange==='+186' &&
       JSON.stringify(video.counters)===JSON.stringify(['306K','8,110','110','383','1,189']) &&
       JSON.stringify(video.traffic)===JSON.stringify([['Для вас',75.7],['Другое',12.4],['Поиск',11.1],['Личный профиль',0.7],['Подписки',0],['Звук',0]]) &&

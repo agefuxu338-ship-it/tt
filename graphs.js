@@ -54,8 +54,36 @@ export function axisNumber(label) {
   const factors = {K:1e3,'К':1e3,M:1e6,'М':1e6,B:1e9};
   return Number(match[1])*(factors[match[2].toUpperCase()] || 1);
 }
+const pointNumber = new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+const twoDigits = value=>String(value).padStart(2,'0');
+
+export function clockParts(hours) {
+  const total = Math.round(hours*3600);
+  return [Math.floor(total/3600),twoDigits(Math.floor(total/60)%60),twoDigits(total%60)];
+}
+export function parseWatchHours(text) {
+  const match = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(text.trim());
+  if (match) return (Number(match[1])*3600+Number(match[2])*60+Number(match[3] || 0))/3600;
+  return /^\d+(?:[.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(',','.')) : NaN;
+}
+export function formatPoint(value,unit) {
+  if (unit==='hours') {
+    const [hours,minutes,seconds]=clockParts(value);
+    return hours+' ч.:'+minutes+' мин.'+(seconds==='00' ? '' : ':'+seconds+' с.');
+  }
+  if (unit==='seconds') return pointNumber.format(value)+' с.';
+  if (unit==='percent') return pointNumber.format(value)+'%';
+  if (unit==='currency') return '$'+value.toFixed(2);
+  for (const [scale,suffix] of [[1e9,'B'],[1e6,'M'],[1e3,'K']]) {
+    if (value>=Math.max(1e4,scale)) return Math.floor(value/scale)+suffix;
+  }
+  return pointNumber.format(value);
+}
 export function metricData(group,metric,posted) {
-  const [,headline,,,values,labels] = metric;
+  const [,,,,values,labels] = metric;
+  const index = group.metrics.indexOf(metric);
+  const unit = group.period!==undefined ? (index===5 ? 'currency' : 'count') :
+    (['count','hours','seconds','percent','count'][index] ?? 'count');
   const peak = Math.max(0,...values);
   const start = graphStart(group,posted);
   let span=values.length-1;
@@ -71,15 +99,21 @@ export function metricData(group,metric,posted) {
   const dates = [dateAt(start,0),values.length>1 ? dateAt(start,span) : ''];
   // Preserve hand-set ticks from older backups when the scale still covers the data.
   if (labels.length && labels.every(label=>Number.isFinite(axisNumber(label))) && axisNumber(labels[0])>=peak && axisNumber(labels[0])>0) {
-    return {start,dates,span,values,labels};
+    return {start,dates,span,values,labels,unit};
   }
   const rawStep = (peak || 3)/3;
   const magnitude = 10**Math.floor(Math.log10(rawStep));
   let step = Math.ceil(rawStep/magnitude*10)/10*magnitude;
   if (values.every(value=>value===null || Number.isInteger(value))) step = Math.ceil(step);
-  const unit = String(headline).includes('%') ? '%' : '';
-  const ticks = [3,2,1].map(n=>Number((step*n).toPrecision(8)).toLocaleString('en-US',{maximumSignificantDigits:8})+unit);
-  return {start,dates,span,values,labels:ticks};
+  const ticks = [3,2,1].map(n=>{
+    const value=Number((step*n).toPrecision(8));
+    if (unit==='hours') return value.toLocaleString('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:Math.min(12,Math.max(2,Math.ceil(-Math.log10(step))))});
+    if (unit==='percent') return pointNumber.format(value)+'%';
+    return value.toLocaleString('en-US',{maximumSignificantDigits:8});
+  });
+  if (unit==='hours') ticks.push('0.00');
+  if (unit==='percent') ticks.push('0%');
+  return {start,dates,span,values,labels:ticks,unit};
 }
 
 export function headlineNumber(value) {

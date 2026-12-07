@@ -1,6 +1,6 @@
 import { config, esc, render, setConfig } from './app.js';
 import { editableGroups, initial, ranges, upgradeCurves } from './data.js';
-import { accountPeriod, dateAt, graphStart, headlineNumber, maxDays, rescaleValues } from './graphs.js';
+import { accountPeriod, clockParts, dateAt, graphStart, headlineNumber, maxDays, parseWatchHours, rescaleValues } from './graphs.js';
 import { getMedia, mediaReady, positionPresentation, positionVideo, saveMedia } from './media.js';
 
 const mediaFields = [
@@ -36,6 +36,7 @@ function input(path,label,value,kind) {
   if (kind==='image') return '<label class="image-field">'+esc(label)+
     (value?'<img src="'+esc(value)+'" alt="">':'')+
     '<input type="file" accept="image/*" data-image="'+path+'"></label>';
+  if (kind==='hours') value=value.map(hours=>clockParts(hours).join(':'));
   const common = ' data-path="'+path+'" data-kind="'+kind+'"';
   return '<label>'+esc(label)+
     (kind==='number' ? '<input type="number" step="any"' +common+' value="'+esc(value)+'">' :
@@ -54,9 +55,13 @@ function dayFields(group,series) {
   const list=activeDialog.querySelector('[data-series="'+series+'"]');
   if (!list?.open) return;
   const start=graphStart(get(draft,group));
-  list.querySelector('.daily-values').innerHTML=get(draft,series).map((value,index)=>
-    '<label>'+esc(dateAt(start,index) || 'День '+(index+1))+'<input type="number" min="0" step="any" data-day="'+series+'" data-index="'+index+'" value="'+value+'"></label>'
-  ).join('');
+  const hours=series==='video.metrics.1.4';
+  list.querySelector('.daily-values').innerHTML=get(draft,series).map((value,index)=>{
+    const date=esc(dateAt(start,index) || 'День '+(index+1));
+    const attrs=hours ? 'type="text" placeholder="Ч:ММ:СС"' : 'type="number" min="0" step="any"';
+    return '<label>'+date+'<input '+attrs+' data-day="'+series+'" data-index="'+index+'" value="'+
+      (hours ? clockParts(value).join(':') : value)+'"></label>';
+  }).join('');
 }
 
 function updateAccountTotal(group,index) {
@@ -70,12 +75,16 @@ function updateAccountTotal(group,index) {
   field.defaultValue=metric[1];
 }
 
+function seriesText(field,values) {
+  return values.map(value=>field.dataset.kind==='hours' && Number.isFinite(value) ? clockParts(value).join(':') : value).join(', ');
+}
+
 function syncMetric(group,index) {
   const key=group+'.metrics.'+index;
   const metric=get(draft,key);
   const points=activeDialog.querySelector('[data-path="'+key+'.4"]');
   const labels=activeDialog.querySelector('[data-path="'+key+'.5"]');
-  if (points!==document.activeElement) points.value=metric[4].join(', ');
+  if (points!==document.activeElement) points.value=seriesText(points,metric[4]);
   labels.value=metric[5].join(', ');
   activeDialog.querySelector('[data-days="'+group+'"]').value=get(draft,group).metrics[0][4].length;
   dayFields(group,key+'.4');
@@ -89,8 +98,8 @@ function fields(group,key,label) {
   if (key.endsWith('Points')) return input(path,label,val,'points');
   const rows = val.map((row,i)=>{
     if (!Array.isArray(row)) return input(path+'.'+i,fieldLabels[key]?.[i] ?? label+' '+(i+1),row,typeof row);
-    const cells = row.map((item,j)=>input(path+'.'+i+'.'+j,fieldLabels[key]?.[j] ?? (j?'Значение':'Название'),item,
-      ((key==='posts' && j===3) || (key==='recommendations' && j>=3) || (galleryFields.has(key) && j===1)) ? 'image' : key==='metrics' && j===4 ? 'points' :
+    const cells = row.map((item,j)=>input(path+'.'+i+'.'+j,(path==='video.metrics' && i===1 && j===4) ? 'Время по дням через запятую (Ч:ММ:СС или часы)' : fieldLabels[key]?.[j] ?? (j?'Значение':'Название'),item,
+      ((key==='posts' && j===3) || (key==='recommendations' && j>=3) || (galleryFields.has(key) && j===1)) ? 'image' : key==='metrics' && j===4 ? (group==='video' && i===1 ? 'hours' : 'points') :
         key==='metrics' && j===5 ? 'labels' : typeof item)+(key==='metrics' && j===4 ?
         '<details class="daily-editor" data-series="'+path+'.'+i+'.4" data-owner="'+group+'"><summary>Редактировать по датам</summary><div class="daily-values"></div></details>' : '')).join('');
     return '<div class="edit-row">'+cells+
@@ -233,12 +242,13 @@ export function openEditor(dialog) {
     if (target.hasAttribute('data-launch')) draft.settings.playOnLaunch=target.checked;
     if (target.hasAttribute('data-status')) draft.settings.statusBar=target.checked;
     if (target.dataset.day) {
-      get(draft,target.dataset.day)[Number(target.dataset.index)] = target.valueAsNumber;
+      get(draft,target.dataset.day)[Number(target.dataset.index)] = target.dataset.day==='video.metrics.1.4' ? parseWatchHours(target.value) : target.valueAsNumber;
       const metricPath=target.dataset.day.slice(0,-2);
       const [group,index]=metricPath.split('.metrics.');
       updateAccountTotal(group,index);
       write(draft,metricPath+'.5',[]);
-      dialog.querySelector('[data-path="'+target.dataset.day+'"]').value=get(draft,target.dataset.day).join(', ');
+      const points=dialog.querySelector('[data-path="'+target.dataset.day+'"]');
+      points.value=seriesText(points,get(draft,target.dataset.day));
       dialog.querySelector('[data-path="'+metricPath+'.5"]').value='';
       return;
     }
@@ -246,6 +256,7 @@ export function openEditor(dialog) {
     const value=target.value;
     const kind=target.dataset.kind;
     const parsed=kind==='number'? Number(value)||0 :
+      kind==='hours'? value.trim() ? value.split(',').map(parseWatchHours) : [] :
       kind==='points'? value.trim() ? value.split(',').map(x=>x.trim() ? Number(x.trim()) : NaN) : [] :
       kind==='labels'? value.split(/,\s+/).map(x=>x.trim()).filter(Boolean) : value;
     write(draft,target.dataset.path,parsed);

@@ -1,6 +1,6 @@
 import { startPresentation, stopPresentation, restorePresentation } from './presentation.js';
 import { initial, accountTabs, videoTabs, ranges, upgradeCurves } from './data.js';
-import { accountPeriod, axisNumber, dateAt, dayCount, metricData } from './graphs.js';
+import { accountPeriod, axisNumber, dateAt, dayCount, formatPoint, metricData } from './graphs.js';
 import { openEditor } from './editor.js';
 import { closeMedia, getMedia, mediaReady, playMedia, positionPresentation, prepareMedia } from './media.js';
 
@@ -236,7 +236,12 @@ const referenceInk = {
   },
   "figure": {
     "306.4K": [212, 49, 374],
-    "3156 ч.:51 мин.": [373, 39, 425]
+    "3156 ч.:51 мин.": [373, 39, 425],
+    "306K": [142, 45, 1229],
+    "3159 ч.:27 мин.": [372, 40, 1313],
+    "26.7 с.": [182, 45, 1392],
+    "25.11%": [200, 46, 1476],
+    "871": [91, 45, 1557]
   },
   "counter": {
     "306K": [98, 29, 466],
@@ -268,6 +273,13 @@ const referenceInk = {
     "55%": [82, 29, 1100],
     "42%": [82, 29, 1131],
     "3%": [58, 29, 1162]
+  },
+  "metric": {
+    "Просмотры видео": [319, 34, 1193],
+    "Общее время просмотра": [388, 35, 1276],
+    "Среднее время просмотра": [372, 35, 1355],
+    "Просмотрели видео полностью": [381, 35, 1439],
+    "Новые подписчики": [335, 31, 1524]
   }
 };
 
@@ -300,8 +312,8 @@ const chartData = new WeakMap();
 let transition;
 let playerHistory = false;
 
-function chart(values, labels, dates, cls = '', start = '', span = values.length-1) {
-  const payload = esc(JSON.stringify({values, labels, dates, start, span}));
+function chart(values, labels, dates, cls = '', start = '', span = values.length-1, unit = 'count') {
+  const payload = esc(JSON.stringify({values, labels, dates, start, span, unit}));
   return '<div class="chart-wrap '+cls+'"><canvas class="chart" data-chart="' + payload + '" aria-label="График показателя"></canvas>'+
     '<div class="chart-guide" hidden><span class="chart-hairline"></span><span class="chart-marker"></span>'+
     '<div class="chart-tip"><strong></strong><span></span></div></div></div>';
@@ -333,6 +345,8 @@ function renderChart(canvas, from = null, progress = 1) {
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,width,height);
   ctx.font = '10px "TikTok Sans", sans-serif';
+  const videoMetric = Boolean(canvas.closest('.video .card:has(.metrics)'));
+  if (videoMetric) ctx.font = '400 10.25px "TikTok Sans", sans-serif';
   const axisWidth = Math.max(0,...labels.map(label=>ctx.measureText(label).width));
   const timeline = canvas.closest('.timeline');
   const likes = canvas.parentElement.classList.contains('likes-chart');
@@ -384,7 +398,7 @@ function renderChart(canvas, from = null, progress = 1) {
     const y = evenlySpaced ? top+(bottom-top)*i/3 : bottom - (bottom-top)*axisNumber(label)/max;
     ctx.setLineDash(likes ? [1.5,1.8] : [1.5,1.5]);
     ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
-    const labelX = width-(timeline ? 9 : 2)-ctx.measureText(label).width;
+    const labelX = width-(videoMetric ? 5 : timeline ? 9 : 2)-ctx.measureText(label).width;
     ctx.fillText(label,labelX,y+3);
   });
   ctx.setLineDash([]);
@@ -398,7 +412,7 @@ function renderChart(canvas, from = null, progress = 1) {
   });
 }
 
-function showChartPoint(canvas, index, details = true, time = null) {
+function showChartPoint(canvas, index, details = true, time = null, touch = null) {
   const data = chartData.get(canvas);
   const guide = canvas.nextElementSibling;
   const lower = Math.floor(index);
@@ -422,7 +436,15 @@ function showChartPoint(canvas, index, details = true, time = null) {
     tip.lastElementChild.textContent = time.percent;
   } else {
     tip.firstElementChild.textContent = dateAt(data.start,Math.round(index*data.span/Math.max(1,data.values.length-1)));
-    tip.lastElementChild.textContent = new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(data.values[index]);
+    tip.lastElementChild.textContent = formatPoint(data.values[index],data.unit);
+  }
+  if (touch) {
+    const gap = 15;
+    const limit = canvas.clientWidth-tip.offsetWidth;
+    const left = touch.x+gap<=limit ? touch.x+gap : touch.x-gap-tip.offsetWidth;
+    tip.style.left = Math.max(0,Math.min(limit,left))+'px';
+    tip.style.top = Math.max(data.top,Math.min(canvas.clientHeight-tip.offsetHeight,touch.y-tip.offsetHeight/2))+'px';
+    return;
   }
   const offset = canvas.clientWidth*.18;
   const tipX = x < canvas.clientWidth/2 ? x+offset : x-tip.offsetWidth-3;
@@ -438,7 +460,7 @@ function bindChart(canvas) {
   let pointer;
   let pending;
   let frame;
-  function update(clientX) {
+  function update({clientX,clientY}) {
     const data = chartData.get(canvas);
     const rect = canvas.getBoundingClientRect();
     const logical = (clientX-rect.left)*canvas.clientWidth/rect.width;
@@ -447,7 +469,12 @@ function bindChart(canvas) {
       const scrub=timeline.querySelector('.scrub');
       scrub.value=Number(scrub.max)*fraction;
       scrub.dispatchEvent(new Event('input',{bubbles:true}));
-    } else showChartPoint(canvas,Math.round(fraction*(data.values.length-1)));
+    } else {
+      const touch = {x:logical,y:(clientY-rect.top)*canvas.clientHeight/rect.height};
+      const index = Math.round(fraction*(data.values.length-1));
+      data.selection = {index,touch};
+      showChartPoint(canvas,index,true,null,touch);
+    }
   }
   if (timeline) showChartPoint(canvas,0,false);
   canvas.addEventListener('pointerdown',event=>{
@@ -455,11 +482,11 @@ function bindChart(canvas) {
     pointer=event.pointerId;
     timeline?.classList.add('scrubbing');
     canvas.setPointerCapture(pointer);
-    update(event.clientX);
+    update(event);
   });
   canvas.addEventListener('pointermove',event=>{
     if (event.pointerId!==pointer) return;
-    pending=event.clientX;
+    pending=event;
     if (!frame) frame=requestAnimationFrame(()=>{
       frame=undefined;
       update(pending);
@@ -471,9 +498,12 @@ function bindChart(canvas) {
     cancelAnimationFrame(frame);
     frame=undefined;
     if (event.type==='pointerup') {
-      update(event.clientX);
+      update(event);
       if (timeline) timeline.querySelector('.scrub').dispatchEvent(new Event('change',{bubbles:true}));
-    } else if (!timeline) canvas.nextElementSibling.hidden=true;
+    } else if (!timeline) {
+      chartData.get(canvas).selection=null;
+      canvas.nextElementSibling.hidden=true;
+    }
     if (timeline) endScrub(timeline);
   }
   canvas.addEventListener('pointerup',end);
@@ -503,7 +533,7 @@ function metrics(group) {
   return card('Основные метрики',
     (account ? caption(series.dates.filter(Boolean).join(' - ') || group.period) : '<p class="caption">'+labelInk('updated','Обновлено '+group.updated)+'</p>') +
     '<div class="metrics">' + grid + '</div>' +
-    chart(series.values,series.labels,series.dates,'',series.start,series.span) +
+    chart(series.values,series.labels,series.dates,'',series.start,series.span,series.unit) +
     (account ? '<button class="reward-details" data-action="info:Статистика наград"'+
       (state.metric===5?'':' hidden')+'>Посмотреть статистику наград</button>' : '') +
     (!account ? '<div class="note">'+labelInk('note',seriesNote(current,series))+'</div>' : '')
@@ -525,6 +555,7 @@ function selectMetric(index, button) {
   canvas.nextElementSibling.hidden = true;
   const series = currentSeries(group,metric);
   canvas.dataset.chart = JSON.stringify(series);
+  data.selection=null;
   cancelAnimationFrame(data.frame);
   const from = data.line;
   Object.assign(data,series);
@@ -536,6 +567,7 @@ function selectMetric(index, button) {
     if (!canvas.isConnected || canvas.closest('[inert]')) return;
     const t = Math.max(0,Math.min(1,(now-start)/280));
     renderChart(canvas,from,1-(1-t)**2);
+    if (data.selection) showChartPoint(canvas,data.selection.index,true,null,data.selection.touch);
     if (t<1) data.frame=requestAnimationFrame(draw);
   }
   draw(start);
