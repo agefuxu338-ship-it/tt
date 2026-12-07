@@ -443,7 +443,11 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
   font-display: swap;
   unicode-range: U+002C,U+0030-0039,U+004B;
 }
-.metrics + .chart-wrap .chart-tip span { font-family: 'Studio Chart Figures','TikTok Sans',sans-serif; font-weight: 400; }
+.metrics + .chart-wrap .chart-tip span {
+  font-family: 'Studio Chart Figures','TikTok Sans',sans-serif;
+  font-weight: 400;
+  -webkit-text-stroke: .05px currentColor;
+}
 .metrics + .chart-wrap .chart-tip strong { font-weight: 575; font-variation-settings: 'opsz' 12, 'wdth' 95; }
 .video-cover { width: 73.333333px; height: 98.333333px; }
 .video-cover:has(img[src$="video-cover-native.webp"]) { border-radius: 0; }
