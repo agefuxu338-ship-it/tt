@@ -22,6 +22,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  url.hash = ''; // Every symbol in an SVG shares the same cached file.
   const isEntry = request.mode === 'navigate' &&
     (url.pathname === new URL(self.registration.scope).pathname || url.pathname === new URL(entry).pathname);
   const key = isEntry ? entry : url.href;

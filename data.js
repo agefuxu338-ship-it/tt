@@ -58,7 +58,8 @@ export const initial = {
     retentionImage: './assets/likes.jpg',
     retentionPoints: [100,70,53,45,38,34,32,29,27,26,25,24,23,22,21,20,19,18,17,16,15,15,14,14,14,13,13,13,12,12,11,0],
     likesImage: './assets/likes.jpg',
-    likesPoints: [83,22,19,16,15,13,12,11,10,9,8,7,6,5,4],
+    // One sample per second from the 1:53 engagement timeline.
+    likesPoints: [83,2,2,0,2,2,...Array(26).fill(0),1,...Array(81).fill(0)],
     traffic: [['Для вас',75.7],['Другое',12.4],['Поиск',11.1],['Личный профиль',0.7],['Подписки',0],['Звук',0]],
     queries: [['чернобыль',7],['припять',6.3],['монстры припяти',6.1],['чернобыль сейчас 2026',3.1],['припять город чернобыль',3]],
     viewers: '306.1K',
@@ -71,7 +72,7 @@ export const initial = {
     highlightedAt: '0:00',
   },
   periods: {},
-  settings: {motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
+  settings: {likesCurveVersion: 2, motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
 };
 
 export const accountTabs = ['Вдохновение','Обзор','Контент','Зрители','Подписчики'];
@@ -83,3 +84,13 @@ export const editableGroups = {
   account: ['Аналитика аккаунта', [['title','Название'],['period','Даты'],['metrics','Основные метрики и графики'],['traffic','Источники трафика'],['queries','Поисковые запросы'],['posts','Публикации']]],
   video: ['Анализ видео', [['title','Название'],['thumbnail','Превью видео'],['duration','Длительность'],['posted','Опубликовано'],['updated','Обновлено'],['counters','Счётчики под превью'],['metrics','Основные метрики и графики'],['retention','Удержание'],['retentionImage','Кадр удержания'],['retentionPoints','График удержания'],['likesImage','Кадр в разделе лайков'],['likesPoints','График лайков'],['highlightedAt','Пик лайков'],['traffic','Источники трафика'],['queries','Поисковые запросы'],['viewers','Всего зрителей'],['viewersChange','Изменение'],['types','Типы зрителей'],['gender','Пол'],['age','Возраст'],['places','Места'],['comments','Слова в комментариях'],['recommendations','Творческое вдохновение']]],
 };
+
+// Old saves include the entire default dataset alongside personal edits.
+export function upgradeLikesCurve(saved) {
+  const values = saved?.video?.likesPoints;
+  if (!saved?.settings?.likesCurveVersion && Array.isArray(values) &&
+      values.join(',') === '83,22,19,16,15,13,12,11,10,9,8,7,6,5,4') {
+    saved.video.likesPoints = [...initial.video.likesPoints];
+  }
+  return saved;
+}

@@ -1,5 +1,5 @@
 import { config, esc, render, setConfig } from './app.js';
-import { editableGroups, initial, ranges } from './data.js';
+import { editableGroups, initial, ranges, upgradeLikesCurve } from './data.js';
 import { getMedia, mediaReady, positionPresentation, positionVideo, saveMedia } from './media.js';
 
 const mediaFields = [
@@ -136,9 +136,9 @@ function reopen() {
 }
 
 function validate(inputData) {
-  const validateValue = (value,schema) => {
+  const validateValue = (value,schema,maxItems = 100) => {
     if (Array.isArray(schema)) {
-      if (!Array.isArray(value) || value.length>100) return false;
+      if (!Array.isArray(value) || value.length>maxItems) return false;
       if (!schema.length) return true;
       if (Array.isArray(schema[0])) {
         return value.every((row,i) => Array.isArray(row) && row.length===schema[0].length &&
@@ -154,7 +154,7 @@ function validate(inputData) {
     for (const [key,schema] of Object.entries(fields)) {
       const value = inputData[group]?.[key];
       if (value === undefined) continue;
-      if (!validateValue(value,schema) || (key==='metrics' && !value.length) ||
+      if (!validateValue(value,schema,key.endsWith('Points') ? 3600 : 100) || (key==='metrics' && !value.length) ||
         (key==='queries' && !value.every(row=>Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&Number.isFinite(row[1])))) {
         throw new Error('Проверьте поле «'+key+'»');
       }
@@ -196,7 +196,7 @@ export function openEditor(dialog) {
     try {
       if (field.hasAttribute('data-import')) {
         const imported=JSON.parse(await file.text());
-        draft=validate(imported.data ?? imported);
+        draft=validate(upgradeLikesCurve(imported.data ?? imported));
         for (const [slot,,,name] of mediaFields) draft.settings[name]=getMedia(slot)?.name ?? '';
         reopen(); status('Настройки загружены. Нажмите «Сохранить».');
       } else if (field.dataset.video) {

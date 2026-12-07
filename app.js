@@ -1,5 +1,5 @@
 import { startPresentation, stopPresentation, restorePresentation } from './presentation.js';
-import { initial, accountTabs, videoTabs, ranges } from './data.js';
+import { initial, accountTabs, videoTabs, ranges, upgradeLikesCurve } from './data.js';
 import { openEditor } from './editor.js';
 import { closeMedia, getMedia, mediaReady, playMedia, positionVideo, prepareMedia } from './media.js';
 
@@ -9,7 +9,7 @@ const storageKey = 'tt-studio-config-v1';
 export let config = structuredClone(initial);
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved) setConfig(saved, false);
+  if (saved) setConfig(upgradeLikesCurve(saved), false);
 } catch (error) {
   console.warn('Не удалось загрузить конфигурацию', error);
 }
@@ -222,7 +222,9 @@ function labelInk(role, text) {
   const size = analytics ?? lettering[role]?.[text];
   if (!Array.isArray(size)) return esc(text);
   const [width,height,offset] = size;
-  return '<i class="native-label'+(analytics?' analytics-ink':'')+'" style="--ink-w:'+width+'px;--ink-h:'+height+'px;--ink-y:-'+offset+'px">'+esc(text)+'</i>';
+  const symbol = (analytics ? 'analytics-' : 'studio-')+offset;
+  return '<i class="native-label" style="--ink-w:'+width+'px;--ink-h:'+height+'px">'+esc(text)+
+    '<svg aria-hidden="true" focusable="false"><use href="./assets/lettering.svg#'+symbol+'"></use></svg></i>';
 }
 const heading = (name, info = true) => '<h2>' + labelInk('heading',name) + (info ? command('info:' + name, icon('analytics-info'), 'info', 'О разделе «' + name + '»') : '') + '</h2>';
 const card = (name, body, info = true) => '<section class="card">' + heading(name, info) + body + '</section>';
@@ -261,6 +263,7 @@ function renderChart(canvas) {
   ctx.font = '10px "TikTok Sans", sans-serif';
   const axisWidth = Math.max(0,...labels.map(label=>ctx.measureText(label).width));
   const timeline = canvas.closest('.timeline');
+  const likes = canvas.parentElement.classList.contains('likes-chart');
   const left = timeline ? 9 : 5;
   const right = width - (timeline ? 36 : Math.max(15,axisWidth+10));
   const top = 14, bottom = height - (timeline ? 9 : 23);
@@ -275,19 +278,22 @@ function renderChart(canvas) {
     ctx.beginPath();
     points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
   };
-  path();
-  ctx.lineTo(right,bottom); ctx.lineTo(left,bottom); ctx.closePath();
-  const fill = ctx.createLinearGradient(0,top,0,bottom);
-  fill.addColorStop(0,'#c7e2f6'); fill.addColorStop(1,'#ffffff');
-  ctx.fillStyle = fill; ctx.fill();
+  if (!likes) {
+    path();
+    ctx.lineTo(right,bottom); ctx.lineTo(left,bottom); ctx.closePath();
+    const fill = ctx.createLinearGradient(0,top,0,bottom);
+    fill.addColorStop(0,'#c7e2f6'); fill.addColorStop(1,'#ffffff');
+    ctx.fillStyle = fill; ctx.fill();
+  }
   Object.assign(data,{points,top,bottom,left,right});
   ctx.fillStyle = '#888';
-  ctx.strokeStyle = '#d7d7d7';
+  ctx.strokeStyle = likes ? '#aaa' : '#d7d7d7';
   labels.forEach((label, i) => {
     const y = top + (bottom-top) * i / (labels.length === 4 ? 3 : labels.length);
-    ctx.setLineDash([1.5, 1.5]);
+    ctx.setLineDash(likes ? [1.5,1.8] : [1.5,1.5]);
     ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
-    ctx.fillText(label,right+4,y+3);
+    const labelX = likes ? width-9-ctx.measureText(label).width : right+4;
+    ctx.fillText(label,labelX,y+3);
   });
   ctx.setLineDash([]);
   ctx.beginPath(); ctx.moveTo(left,bottom); ctx.lineTo(right,bottom); ctx.stroke();
@@ -545,7 +551,7 @@ function miniVideo(data, mode) {
   return '<div class="timeline"><div class="frame-preview">' + image(poster,'Кадр из видео') +
     '<video class="inline-video" playsinline preload="metadata" hidden></video>' +
     command('inline',icon('inline-play'),'play-clip'+(poster===initial.video.likesImage?' poster-has-play':''),'Воспроизвести видео') +
-    '</div>' + chart(points,['100%','50%'],['',''],'mini-chart') +
+    '</div>' + chart(points,['100%','50%'],['',''],retention?'mini-chart':'mini-chart likes-chart') +
     '<input class="scrub" type="range" min="0" step="any" max="'+duration+'" value="0" aria-label="Позиция видео">' +
     '<div class="row-label times"><span>00:00 ('+esc(points[0]??0)+'%)</span><span>'+timeLabel(duration)+'</span></div></div>';
 }
