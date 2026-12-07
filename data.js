@@ -58,7 +58,7 @@ export const initial = {
     ],
     retention: '24%',
     retentionImage: './assets/likes.jpg',
-    retentionPoints: [100,70,53,45,38,34,32,29,27,26,25,24,23,22,21,20,19,18,17,16,15,15,14,14,14,13,13,13,12,12,11,0],
+    retentionPoints: [100,91,74,66,59,53,50,47,45,44,41,41,38,36,36,34,33,33,33,31,31,30,30,30,30,30,29,28,28,28,28,28,27,27,27,27,27,26,25,25,25,24,24,24,24,24,24,24,24,24,24,24,22,22,22,22,22,22,21,21,21,21,21,21,21,21,21,21,21,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,18,17,17,17,17,17,17,17,17,17,16,16,16,16,16,16,16,16,16,16,16,16,16,13,0],
     likesImage: './assets/likes.jpg',
     // One sample per second from the 1:53 engagement timeline.
     likesPoints: [83,2,2,0,2,2,...Array(26).fill(0),1,...Array(81).fill(0)],
@@ -74,7 +74,7 @@ export const initial = {
     highlightedAt: '0:00',
   },
   periods: {},
-  settings: {likesCurveVersion: 2, motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
+  settings: {playOnLaunch:false, likesCurveVersion: 2, motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
 };
 
 export const accountTabs = ['Вдохновение','Обзор','Контент','Зрители','Подписчики'];
@@ -88,7 +88,10 @@ export const editableGroups = {
 };
 
 // Old saves include the entire default dataset alongside personal edits.
-export function upgradeLikesCurve(saved) {
+export function upgradeCurves(saved) {
+  if (saved?.video?.retentionPoints?.join?.(',') === '100,70,53,45,38,34,32,29,27,26,25,24,23,22,21,20,19,18,17,16,15,15,14,14,14,13,13,13,12,12,11,0') {
+    saved.video.retentionPoints = [...initial.video.retentionPoints];
+  }
   const values = saved?.video?.likesPoints;
   if (!saved?.settings?.likesCurveVersion && Array.isArray(values) &&
       values.join(',') === '83,22,19,16,15,13,12,11,10,9,8,7,6,5,4') {

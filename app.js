@@ -1,8 +1,8 @@
 import { startPresentation, stopPresentation, restorePresentation } from './presentation.js';
-import { initial, accountTabs, videoTabs, ranges, upgradeLikesCurve } from './data.js';
+import { initial, accountTabs, videoTabs, ranges, upgradeCurves } from './data.js';
 import { accountPeriod, axisNumber, dateAt, dayCount, metricData } from './graphs.js';
 import { openEditor } from './editor.js';
-import { closeMedia, getMedia, mediaReady, playMedia, positionVideo, prepareMedia } from './media.js';
+import { closeMedia, getMedia, mediaReady, playMedia, positionPresentation, prepareMedia } from './media.js';
 
 const app = document.querySelector('#app');
 const sheet = document.querySelector('#sheet');
@@ -10,7 +10,7 @@ const storageKey = 'tt-studio-config-v1';
 export let config = structuredClone(initial);
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved) setConfig(upgradeLikesCurve(saved), false);
+  if (saved) setConfig(upgradeCurves(saved), false);
 } catch (error) {
   console.warn('Не удалось загрузить конфигурацию', error);
 }
@@ -277,6 +277,7 @@ function renderChart(canvas) {
   const path = () => {
     ctx.beginPath();
     drawn.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    if (timeline && points.length===1) ctx.lineTo(right,drawn[0][1]);
   };
   if (!likes && drawn.length>1) {
     path();
@@ -306,12 +307,16 @@ function renderChart(canvas) {
   });
 }
 
-function showChartPoint(canvas, index, details = true) {
+function showChartPoint(canvas, index, details = true, time = null) {
   const data = chartData.get(canvas);
   const guide = canvas.nextElementSibling;
-  const point = data?.points?.[index];
+  const lower = Math.floor(index);
+  const point = data?.points?.[lower];
   if (!point) { guide.hidden=true; return; }
-  const [x,y] = point;
+  const next = data.points[lower+1] ?? point;
+  const fraction = index-lower;
+  const x = time ? data.left+(data.right-data.left)*time.progress : point[0]+(next[0]-point[0])*fraction;
+  const y = point[1]+(next[1]-point[1])*fraction;
   guide.hidden = false;
   guide.style.setProperty('--point-x',x+'px');
   guide.style.setProperty('--point-y',y+'px');
@@ -321,8 +326,13 @@ function showChartPoint(canvas, index, details = true) {
   tip.hidden = !details;
   if (!details) return;
 
-  tip.firstElementChild.textContent = dateAt(data.start,Math.round(index*data.span/Math.max(1,data.values.length-1)));
-  tip.lastElementChild.textContent = new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(data.values[index]);
+  if (time) {
+    tip.firstElementChild.textContent = time.label.replace(/^0(?=\d:)/,'');
+    tip.lastElementChild.textContent = time.percent;
+  } else {
+    tip.firstElementChild.textContent = dateAt(data.start,Math.round(index*data.span/Math.max(1,data.values.length-1)));
+    tip.lastElementChild.textContent = new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(data.values[index]);
+  }
   const offset = canvas.clientWidth*.18;
   const tipX = x < canvas.clientWidth/2 ? x+offset : x-tip.offsetWidth-3;
   tip.style.left = Math.max(0,Math.min(canvas.clientWidth-tip.offsetWidth,tipX))+'px';
@@ -341,17 +351,18 @@ function bindChart(canvas) {
     const data = chartData.get(canvas);
     const rect = canvas.getBoundingClientRect();
     const logical = (clientX-rect.left)*canvas.clientWidth/rect.width;
-    const index = Math.max(0,Math.min(data.values.length-1,Math.round((logical-data.left)/(data.right-data.left)*(data.values.length-1))));
+    const fraction = Math.max(0,Math.min(1,(logical-data.left)/(data.right-data.left)));
     if (timeline) {
       const scrub=timeline.querySelector('.scrub');
-      scrub.value=Math.round(Number(scrub.max)*index/Math.max(1,data.values.length-1));
+      scrub.value=Number(scrub.max)*fraction;
       scrub.dispatchEvent(new Event('input',{bubbles:true}));
-    } else showChartPoint(canvas,index);
+    } else showChartPoint(canvas,Math.round(fraction*(data.values.length-1)));
   }
   if (timeline) showChartPoint(canvas,0,false);
   canvas.addEventListener('pointerdown',event=>{
     if (pointer!==undefined) return;
     pointer=event.pointerId;
+    timeline?.classList.add('scrubbing');
     canvas.setPointerCapture(pointer);
     update(event.clientX);
   });
@@ -372,6 +383,7 @@ function bindChart(canvas) {
       update(event.clientX);
       if (timeline) timeline.querySelector('.scrub').dispatchEvent(new Event('change',{bubbles:true}));
     } else if (!timeline) canvas.nextElementSibling.hidden=true;
+    if (timeline) endScrub(timeline);
   }
   canvas.addEventListener('pointerup',end);
   canvas.addEventListener('pointercancel',end);
@@ -551,11 +563,11 @@ function miniVideo(data, mode) {
   const ceiling = retention ? 100 : Math.min(100,Math.max(20,Math.ceil(Math.max(0,...points)/20)*20));
   const duration = Math.max(1,Math.round(parseFloat(String(data.duration).replace(',','.')) || 113));
   return '<div class="timeline"><div class="frame-preview">' + image(poster,'Кадр из видео') +
-    '<video class="inline-video" playsinline preload="metadata" hidden></video>' +
+    '<video class="inline-video" playsinline disablepictureinpicture disableremoteplayback preload="metadata" hidden></video>' +
     command('inline',icon('inline-play'),'play-clip'+(poster===initial.video.likesImage?' poster-has-play':''),'Воспроизвести видео') +
     '</div>' + chart(points,[ceiling+'%',ceiling/2+'%'],['',''],retention?'mini-chart':'mini-chart likes-chart') +
     '<input class="scrub" type="range" min="0" step="any" max="'+duration+'" value="0" aria-label="Позиция видео">' +
-    '<div class="row-label times"><span>00:00 ('+esc(points[0]??0)+'%)</span><span>'+timeLabel(duration)+'</span></div></div>';
+    '<div class="row-label times"><span>00:00 ('+esc(points[0]??0)+'%)</span><span>'+timeLabel(Math.round(duration))+'</span></div></div>';
 }
 
 function videoContent() {
@@ -654,6 +666,11 @@ export function render({keepScroll = false} = {}) {
 function bindGraphics(root) {
   root.querySelectorAll('[data-chart]').forEach(bindChart);
   root.querySelectorAll('[data-gender]').forEach(drawGender);
+  if (!root.inert) mediaReady.then(()=>{
+    const media=getMedia('inline');
+    if (!media || !root.isConnected) return;
+    root.querySelectorAll('.timeline').forEach(timeline=>inlinePlayer(timeline,media));
+  });
 }
 
 function positionTab(button,smooth) {
@@ -714,6 +731,7 @@ function selectTab(tab, animateTab = true) {
   body.className = 'body '+page;
   body.innerHTML = pageContent();
   panes.querySelector('.tab-outgoing')?.remove();
+  old.querySelectorAll('.inline-video').forEach(video=>video.pause());
   old.replaceWith(body);
   scroll.scrollTop = collapsed;
   bindGraphics(body);
@@ -824,6 +842,7 @@ async function openOverlay(slot) {
     return;
   }
   if (playerHistory || !document.querySelector('#video-stage').hidden) return;
+  pauseInlinePlayers();
   playerHistory = true;
   history.pushState({...history.state,player:true},'',location.href);
   const crop = slot==='back' ? config.settings.crop : config.settings.previewCrop;
@@ -841,9 +860,20 @@ function timeLabel(seconds) {
 function updateTimeline(seek, seconds = Number(seek.value)) {
   const canvas = seek.previousElementSibling.querySelector('canvas');
   const points = chartData.get(canvas).values;
-  const index = Math.min(points.length-1,Math.round((points.length-1)*seconds/Number(seek.max)));
-  seek.nextElementSibling.firstElementChild.textContent = timeLabel(seconds)+(index>=0?' ('+points[index]+'%)':'');
-  showChartPoint(canvas,index,false);
+  const progress = Math.max(0,Math.min(1,seconds/Number(seek.max)));
+  const index = progress*(points.length-1);
+  const a = points[Math.floor(index)] ?? 0;
+  const b = points[Math.ceil(index)] ?? a;
+  const percent = Math.round(a+(b-a)*(index-Math.floor(index)))+'%';
+  const label = timeLabel(progress===1 ? Math.round(seconds) : seconds);
+  seek.nextElementSibling.firstElementChild.textContent = label+' ('+percent+')';
+  seek.style.setProperty('--played',(progress*100)+'%');
+  showChartPoint(canvas,index,seek.closest('.timeline').classList.contains('scrubbing'),{label,percent,progress});
+}
+
+function endScrub(timeline) {
+  timeline.classList.remove('scrubbing');
+  updateTimeline(timeline.querySelector('.scrub'));
 }
 
 const pendingSeek = new WeakMap();
@@ -852,7 +882,7 @@ function applySeek(video) {
   if (video.readyState < 1 || video.seeking || !Number.isFinite(video.duration) || !pendingSeek.has(video)) return;
   const time = pendingSeek.get(video) * video.duration;
   pendingSeek.delete(video);
-  if (Math.abs(video.currentTime-time) > .015) video.currentTime = time;
+  if (Math.abs(video.currentTime-time) > .0005) video.currentTime = time;
 }
 
 function inlinePlayer(timeline,media) {
@@ -860,34 +890,50 @@ function inlinePlayer(timeline,media) {
   const video = timeline.querySelector('video');
   const seek = timeline.querySelector('.scrub');
   if (!video.src) {
+    let frame;
+    function sync() {
+      if (timeline.classList.contains('scrubbing') || video.seeking || pendingSeek.has(video)) return;
+      seek.value=video.currentTime;
+      updateTimeline(seek,video.currentTime);
+    }
+    function tick() {
+      if (!video.isConnected || video.paused || document.hidden) return;
+      sync();
+      frame=requestAnimationFrame(tick);
+    }
     video.addEventListener('loadedmetadata',()=>{
-      if (Number.isFinite(video.duration)) {
-        seek.max = Math.max(.01,video.duration);
+      if (Number.isFinite(video.duration) && video.duration>0) {
+        const fraction=Number(seek.value)/Number(seek.max);
+        seek.max=video.duration;
+        seek.value=fraction*video.duration;
+        timeline.querySelector('.times').lastElementChild.textContent=timeLabel(Math.round(video.duration));
         applySeek(video);
-        timeline.querySelector('.times').lastElementChild.textContent = timeLabel(video.duration);
+        if (!video.seeking) sync();
       }
-      positionVideo(video,config.settings.inlineCrop);
+      positionPresentation(video,config.settings.inlineCrop);
     },{once:true});
     video.addEventListener('seeked',()=>{
-      video.hidden = false;
+      video.hidden=false;
       button.classList.remove('poster-has-play');
       applySeek(video);
+      sync();
     });
     video.addEventListener('playing',()=>{
+      if (!video.isConnected || video.closest('[inert]') || document.hidden) { video.pause(); return; }
       button.classList.remove('poster-has-play');
-      video.hidden = false;
+      video.hidden=false;
       button.classList.add('showing-video');
       button.setAttribute('aria-label','Пауза');
+      cancelAnimationFrame(frame);
+      tick();
     });
     video.addEventListener('pause',()=>{
+      cancelAnimationFrame(frame);
       button.classList.remove('showing-video');
       button.setAttribute('aria-label','Воспроизвести видео');
+      sync();
     });
-    video.addEventListener('timeupdate',()=>{
-      if (seek.matches(':active') || video.seeking || pendingSeek.has(video)) return;
-      seek.value = video.currentTime;
-      updateTimeline(seek,video.currentTime);
-    });
+    video.addEventListener('timeupdate',sync);
     video.src = media.url;
   }
   return video;
@@ -991,6 +1037,22 @@ app.addEventListener('input', event => {
     applySeek(video);
   }
 });
+app.addEventListener('pointerdown',event=>{
+  if (event.target.matches('.scrub')) {
+    event.target.setPointerCapture(event.pointerId);
+    event.target.closest('.timeline').classList.add('scrubbing');
+    updateTimeline(event.target);
+  }
+});
+app.addEventListener('lostpointercapture',event=>{
+  if (event.target.matches('.scrub')) endScrub(event.target.closest('.timeline'));
+});
+function pauseInlinePlayers() {
+  app.querySelectorAll('.inline-video').forEach(video=>video.pause());
+}
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) pauseInlinePlayers();
+});
 // Keep native vertical scrolling and horizontal carousels under the browser's control.
 let swipe;
 let suppressTapUntil = 0;
@@ -1084,6 +1146,7 @@ sheet.addEventListener('click', event => {
 let presenting = false;
 document.addEventListener('tt-present',()=>{
   if (presenting) return;
+  pauseInlinePlayers();
   clearTimeout(transition);
   const marker = {...history.state,presentation:true};
   if (history.state?.afterPresentation) history.replaceState(marker,'',location.href);
@@ -1129,7 +1192,12 @@ window.addEventListener('resize',()=>{
 presenting = restorePresentation();
 if (!presenting) {
   history.replaceState({page:'studio',tab:0,post:0},'',location.pathname+location.search);
-  openStudio();
+  if (config.settings.playOnLaunch) {
+    mediaReady.then(()=>{
+      if (getMedia('presentation')) document.dispatchEvent(new Event('tt-present'));
+      else openStudio();
+    });
+  } else openStudio();
 }
 
 if ('serviceWorker' in navigator && !import.meta.env?.DEV) {

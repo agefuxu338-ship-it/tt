@@ -1,5 +1,5 @@
 self.studioShell = {
-  "version": "4c932d509bf406c20d61",
+  "version": "cd6c9495c620a90949a9",
   "files": [
     "app.js",
     "assets/analytics-back.png",

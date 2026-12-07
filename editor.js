@@ -1,12 +1,12 @@
 import { config, esc, render, setConfig } from './app.js';
-import { editableGroups, initial, ranges, upgradeLikesCurve } from './data.js';
+import { editableGroups, initial, ranges, upgradeCurves } from './data.js';
 import { accountPeriod, dateAt, graphStart, headlineNumber, maxDays, rescaleValues } from './graphs.js';
 import { getMedia, mediaReady, positionPresentation, positionVideo, saveMedia } from './media.js';
 
 const mediaFields = [
   ['back','Видео по стрелке «Назад»','crop','videoName'],
   ['preview','Видео по нажатию на обложку','previewCrop','previewName'],
-  ['presentation','Видео для сворачивания','presentationCrop','presentationName'],
+  ['presentation','Стартовое видео и сворачивание','presentationCrop','presentationName'],
   ['inline','Видео в графиках удержания и лайков','inlineCrop','inlineName'],
 ];
 let draft;
@@ -107,7 +107,8 @@ function mediaGroup([slot,title,crop],openGroups) {
     (presentation ? '<p class="caption">При сворачивании видео встаёт на паузу и продолжается с того же места при возврате.</p>' : '<p class="caption">Файл сохраняется на этом устройстве. В JSON входит настройка обрезки. Для плавного старта на Redmi подойдёт MP4 (H.264, 720p, 30 fps).</p>')+
     (presentation?'<label class="upload-button">Выбрать видео':'<label>Файл видео')+'<input type="file" accept="video/*" data-video="'+slot+'"></label>'+
     '<p class="caption" data-video-name>'+esc(getMedia(slot)?.name || 'Видео не выбрано')+'</p>'+
-    (presentation ? '<button type="button" class="sheet-done" data-present>Сохранить и запустить</button>' : '')+
+    (presentation ? '<label class="check"><input type="checkbox" data-launch '+(draft.settings.playOnLaunch?'checked':'')+'> Запускать при открытии приложения</label>'+
+      '<button type="button" class="sheet-done" data-present>Сохранить и запустить</button>' : '')+
     '<label>Срез сверху в пикселях исходного видео<input type="number" min="0" step="1" data-path="settings.'+crop+'" data-kind="number" value="'+
     esc(draft.settings[crop])+'"></label><div class="crop-preview" hidden><video playsinline muted preload="metadata"></video></div>'+
     '<button type="button" class="quiet" data-delete-video="'+slot+'">Удалить локальное видео</button></details>';
@@ -229,6 +230,7 @@ export function openEditor(dialog) {
   mediaReady.then(()=>{ if (dialog.open) mediaFields.forEach(([slot])=>refreshPreview(slot)); });
   dialog.oninput=event=>{
     const target=event.target;
+    if (target.hasAttribute('data-launch')) draft.settings.playOnLaunch=target.checked;
     if (target.hasAttribute('data-status')) draft.settings.statusBar=target.checked;
     if (target.dataset.day) {
       get(draft,target.dataset.day)[Number(target.dataset.index)] = target.valueAsNumber;
@@ -306,7 +308,7 @@ export function openEditor(dialog) {
     try {
       if (field.hasAttribute('data-import')) {
         const imported=JSON.parse(await file.text());
-        draft=validate(upgradeLikesCurve(imported.data ?? imported));
+        draft=validate(upgradeCurves(imported.data ?? imported));
         for (const [slot,,,name] of mediaFields) draft.settings[name]=getMedia(slot)?.name ?? '';
         reopen(); status('Настройки загружены. Нажмите «Сохранить».');
       } else if (field.dataset.video) {
