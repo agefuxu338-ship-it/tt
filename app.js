@@ -307,7 +307,16 @@ function chart(values, labels, dates, cls = '', start = '', span = values.length
     '<div class="chart-tip"><strong></strong><span></span></div></div></div>';
 }
 
-function renderChart(canvas) {
+// Match positions along both polylines, keeping the corners of each shape when
+// the two series have different numbers of days. X can change with the axis width.
+function sampleLine(line, position) {
+  const offset = position*(line.length-1);
+  const a = line[Math.floor(offset)], b = line[Math.ceil(offset)];
+  const t = offset-Math.floor(offset);
+  return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+}
+
+function renderChart(canvas, from = null, progress = 1) {
   const data = chartData.get(canvas);
   const { values, labels, dates } = data;
   if (!values.length) return;
@@ -316,9 +325,13 @@ function renderChart(canvas) {
   const height = canvas.clientHeight;
   if (!width || !height) return;
   const ratio = (devicePixelRatio || 1) * (canvas.getBoundingClientRect().width / width || 1);
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  ctx.scale(ratio, ratio);
+  const pixelsX = Math.round(width*ratio), pixelsY = Math.round(height*ratio);
+  if (canvas.width!==pixelsX || canvas.height!==pixelsY) {
+    canvas.width=pixelsX;
+    canvas.height=pixelsY;
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,width,height);
   ctx.font = '10px "TikTok Sans", sans-serif';
   const axisWidth = Math.max(0,...labels.map(label=>ctx.measureText(label).width));
   const timeline = canvas.closest('.timeline');
@@ -337,7 +350,21 @@ function renderChart(canvas) {
     left + (right-left) * i / Math.max(1, values.length-1),
     bottom - (bottom-top) * value / max,
   ]);
-  const drawn = points.filter(Boolean);
+  const target = points.filter(Boolean);
+  let drawn = target, markers = target;
+  if (from?.length && target.length && progress<1) {
+    const blend = position=>{
+      const a=sampleLine(from,position), b=sampleLine(target,position);
+      return [a[0]+(b[0]-a[0])*progress,a[1]+(b[1]-a[1])*progress];
+    };
+    const knots = (line)=>line.map((_,i)=>i/Math.max(1,line.length-1));
+    const positions = [...new Set([...knots(from),...knots(target)])].sort((a,b)=>a-b);
+    drawn = positions.map(blend);
+    markers = knots(target).map(blend);
+    let next=0;
+    for (let i=0;i<points.length;i++) if (points[i]) points[i]=markers[next++];
+  }
+  data.line = drawn;
   const path = () => {
     ctx.beginPath();
     drawn.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
@@ -366,7 +393,7 @@ function renderChart(canvas) {
   const end = dates[1] ?? '';
   ctx.fillText(end,right-ctx.measureText(end).width,bottom+15);
   path(); ctx.strokeStyle = '#0677d8'; ctx.stroke();
-  if (drawn.length < 10 && !timeline) drawn.forEach(([x,y]) => {
+  if (markers.length < 10 && !timeline) markers.forEach(([x,y]) => {
     ctx.beginPath(); ctx.arc(x,y,1.8,0,Math.PI*2); ctx.fillStyle = 'white'; ctx.fill(); ctx.stroke();
   });
 }
@@ -498,14 +525,20 @@ function selectMetric(index, button) {
   canvas.nextElementSibling.hidden = true;
   const series = currentSeries(group,metric);
   canvas.dataset.chart = JSON.stringify(series);
-  Object.assign(data,series,{points:[]});
+  cancelAnimationFrame(data.frame);
+  const from = data.line;
+  Object.assign(data,series);
   if (state.page==='account') card.querySelector('.caption').innerHTML=labelInk('caption',series.dates.filter(Boolean).join(' - ') || group.period);
   else card.querySelector('.note').innerHTML=labelInk('note',seriesNote(metric,series));
-  renderChart(canvas);
-  if (!reducedMotion.matches) {
-    canvas.getAnimations().forEach(animation=>animation.cancel());
-    canvas.animate([{opacity:.4},{opacity:1}],{duration:160,easing:'ease-out'});
+  if (reducedMotion.matches || !from?.length) { renderChart(canvas); return; }
+  const start = performance.now();
+  function draw(now) {
+    if (!canvas.isConnected || canvas.closest('[inert]')) return;
+    const t = Math.min(1,(now-start)/240);
+    renderChart(canvas,from,1-(1-t)**3);
+    if (t<1) data.frame=requestAnimationFrame(draw);
   }
+  draw(start);
 }
 
 function horizontal(rows, mode = 'percent') {
@@ -647,6 +680,20 @@ function videoContent() {
     miniVideo(data,'retention')) + sourceCards(data);
 }
 
+function pendingVideoHeader() {
+  const block = cls=>'<i class="loading-block '+cls+'"></i>';
+  const counters=config.video.counters.map(()=>'<div>'+block('counter-icon')+block('counter-number')+'</div>').join('');
+  return '<div class="video-head pending-head" aria-hidden="true">'+block('cover-block')+
+    block('date-block')+'<div class="counters">'+counters+'</div></div>';
+}
+
+function pendingVideoMetrics() {
+  const cells=config.video.metrics.map(()=>'<i class="loading-block"></i>').join('');
+  return '<section class="card pending-metrics" aria-label="Загрузка основных метрик">'+
+    heading('Основные метрики')+caption('Обновление в режиме реального времени.')+
+    '<div class="metrics">'+cells+'</div><i class="loading-block plot-block"></i></section>';
+}
+
 function videoHeader() {
   const {thumbnail,duration,posted,counters} = config.video;
   const selectedPost = state.post ? accountData().posts[state.post] : null;
@@ -706,8 +753,9 @@ export function render({keepScroll = false} = {}) {
   const studioPage = page === 'studio';
   const accountPage = page === 'account';
   const sectionPending = state.loading === 'section';
+  const pendingPost = state.loading === 'post';
   const showRanges = !sectionPending && accountPage && state.account !== 0;
-  const loader = state.loading === 'stats' ? '<div class="studio-loading-cards"><div>'+loadingDots+'</div></div>'+studioStats() : state.loading === 'cards'
+  const loader = pendingPost ? pendingVideoMetrics() : state.loading === 'stats' ? '<div class="studio-loading-cards"><div>'+loadingDots+'</div></div>'+studioStats() : state.loading === 'cards'
     ? '<div class="studio-loading-cards">'+Array.from({length:3},()=>'<div>'+loadingDots+'</div>').join('')+'</div>'
     : '<div class="page-loading">'+loadingDots+'</div>';
   const primaryTabs = studioPage ? ['Инструменты','Трансляция'] : accountPage ? accountTabs : videoTabs;
@@ -716,10 +764,10 @@ export function render({keepScroll = false} = {}) {
     '<header class="toolbar">' + command('back',icon(studioPage?'studio-back':'analytics-back'),'back','Назад') +
     '<h1>'+labelInk('title',config[page].title)+'</h1>' +
     (studioPage ? command('menu',icon('studio-settings'),'menu','Меню') : command('menu','','menu hidden-menu','Меню')) +
-    '</header><div class="scroll"><div class="intro">'+(page==='video' && !sectionPending ? videoHeader() : '')+'</div>' +
-    (state.loading === 'opening' || sectionPending ? '' : '<div class="sticky">' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>') +
+    '</header><div class="scroll"><div class="intro">'+(pendingPost ? pendingVideoHeader() : page==='video' && !sectionPending ? videoHeader() : '')+'</div>' +
+    (state.loading === 'opening' || sectionPending ? '' : '<div class="sticky"'+(pendingPost?' inert':'')+'>' + tabs(primaryTabs,state[page],'tab','tabs '+(studioPage?'studio-tabs':'')) + '</div>') +
     (showRanges ? tabs(rangeLabels(),state.range,'range','pills ranges') : '') +
-    '<div class="panes"><div class="body '+page+(state.loading?' loading-'+state.loading:'')+'">'+
+    '<div class="panes"><div '+(pendingPost?'aria-busy="true" inert style="--skeleton-delay:'+entryDelay(.15)+'ms" ':'')+'class="body '+page+(state.loading?' loading-'+state.loading:'')+'">'+
     (state.loading?loader:pageContent())+'</div></div></div>';
   app.querySelector('.scroll').scrollTop = scroll;
   const active = app.querySelector('.tabs .active');
@@ -846,19 +894,23 @@ function showRoute({page,tab,post,position = 0},direction) {
     oldScroll.scrollTop = previousPosition;
     outgoing.querySelectorAll('video').forEach(player=>player.pause());
   }
-  const delay = direction === 'forward' ? entryDelay(page === 'video' ? .22 : .19) : 0;
-  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:delay ? 'section' : false});
+  const openingPost = direction==='forward' && page==='video' && tab===1;
+  const delay = direction === 'forward' ? entryDelay(openingPost ? .72 : .19) : 0;
+  Object.assign(state,{page,[page]:tab,post,metric:0,inspire:0,loading:delay ? (openingPost ? 'post' : 'section') : false});
   render();
   function showContent() {
     app.querySelector('.scroll').scrollTop = position;
-    revealMetrics(app.querySelector('.body'));
+    if (openingPost && delay) {
+      app.querySelector('.body').classList.add('post-revealed');
+      app.querySelector('.video-head')?.classList.add('post-cover-reveal');
+    } else revealMetrics(app.querySelector('.body'));
   }
   if (delay) {
     transition = setTimeout(()=>{
       state.loading = false;
       render();
       showContent();
-      if (!reducedMotion.matches) {
+      if (!openingPost && !reducedMotion.matches) {
         app.querySelector('.scroll').animate([{opacity:0},{opacity:1}],{duration:160,easing:'ease-out'});
       }
     },delay);

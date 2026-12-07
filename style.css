@@ -476,3 +476,40 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .video .row-label > span:last-child .reference-ink { translate: -1px -.667px; }
 .video .card:has([data-bars="age"]) .track { translate: 0 .667px; }
 .video .card:has([data-bars="places"]) .row-label > span:first-child { translate: .667px 0; }
+
+/* The post enters with its toolbar and tabs in place. Its data regions fill in next. */
+.loading-block { display: block; position: relative; overflow: hidden; background: var(--placeholder,#f2f2f2); border-radius: 2px; }
+.pending-head { --placeholder: #eaeaea; }
+.pending-head .cover-block { width: 73.333px; height: 98.333px; margin: 0 auto 8px; border-radius: 6px; }
+.pending-head .date-block { width: 174px; height: 16px; margin: auto; }
+.pending-head .counter-icon { width: 16px; height: 20px; }
+.pending-head .counter-number { width: 32px; height: 17px; }
+.pending-head .counters div + div::before { visibility: hidden; }
+.video .pending-metrics { padding-top: 19px; }
+.pending-metrics .metrics { gap: 7px 12px; margin-top: 19px; }
+.pending-metrics .metrics .loading-block { height: 86.667px; }
+.pending-metrics .plot-block { margin-top: 20px; height: 177px; }
+.pending-metrics { animation: placeholder-arrival 110ms ease-out var(--skeleton-delay) backwards; }
+@keyframes placeholder-arrival { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .loading-block { animation: placeholder-tone 1.65s ease-in-out infinite alternate; }
+  @keyframes placeholder-tone { from { background-color: var(--placeholder,#f2f2f2); } to { background-color: var(--placeholder-light,#fafafa); } }
+  .pending-head { --placeholder-light: #f0f0f0; }
+  .loading-block::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(110deg, transparent 12%, #ffffff70 48%, transparent 84%);
+    animation: placeholder-wave 1.65s ease-in-out infinite;
+  }
+  .pending-head .date-block::after { animation-delay: 50ms; }
+  .pending-head .counters .loading-block::after { animation-delay: 90ms; }
+  .pending-metrics .metrics .loading-block:nth-child(even)::after { animation-delay: 90ms; }
+  .pending-metrics .metrics .loading-block:nth-child(n+3)::after { animation-delay: 150ms; }
+  .pending-metrics .plot-block::after { animation-delay: 220ms; }
+  @keyframes placeholder-wave { from { transform: translateX(-100%); } 80%,to { transform: translateX(100%); } }
+  .post-cover-reveal .video-cover img { animation: reveal-data 140ms ease-out 90ms backwards; }
+  .post-revealed .metric strong { animation: reveal-data 120ms ease-out 95ms backwards; }
+  .post-revealed .chart-wrap { animation: reveal-data 160ms ease-out 240ms backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pending-metrics { animation: none; }
+}
