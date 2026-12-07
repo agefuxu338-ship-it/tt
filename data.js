@@ -50,7 +50,7 @@ export const initial = {
       ['Who said Christmas decorations were only for the tree? 🎄 Sourd…', '169.4K', 'halina_valynets', './assets/inspiration-cover-4.png', './assets/inspiration-avatar-4.png'],
     ],
     metrics: [
-      ['Просмотры видео','306K','','',[8100,220,220,260,510,5500,17240],['19K','13K','6,565']],
+      ['Просмотры видео','306K','','',[8146,260,260,314,519,5553,17240],['19K','13K','6,565']],
       ['Общее время просмотра','3159 ч.:27 мин.','','',[53.8,2.2,1.5,13960/3600,4.7,185581/3600,168+50/60],['192.97','128.64','64.32','0.00']],
       ['Среднее время просмотра','26.7 с.','','',[23.9,35.9,23.9,44.7,33.2,33.5,35.4],['51','34','17']],
       ['Просмотрели видео полностью','25.11%','','',[15.6,22.75,16.2,23,21.58,20.5,22.75],['26.2%','17.5%','8.7%','0%']],
@@ -74,7 +74,7 @@ export const initial = {
     highlightedAt: '0:00',
   },
   periods: {},
-  settings: {playOnLaunch:false, metricVersion: 2, likesCurveVersion: 2, motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
+  settings: {playOnLaunch:false, metricVersion: 3, likesCurveVersion: 2, motionVersion: 2, loadingMs: 4100, crop: 0, videoName: '', previewCrop: 0, previewName: '', inlineCrop: 0, inlineName: '', presentationCrop: 0, presentationName: '', statusBar: false},
 };
 
 export const accountTabs = ['Вдохновение','Обзор','Контент','Зрители','Подписчики'];
@@ -106,6 +106,11 @@ export function upgradeCurves(saved) {
     if (video.metrics[4]?.[1]==='870') video.metrics[4][1]=initial.video.metrics[4][1];
     if (JSON.stringify(video.metrics[3]?.[5])===JSON.stringify(['26.2%','17.5%','8.7%'])) video.metrics[3][5]=[...initial.video.metrics[3][5]];
     saved.settings ??= {};
+    saved.settings.metricVersion=initial.settings.metricVersion;
+  }
+  if (saved?.settings?.metricVersion===2 && video?.metrics?.[0]) {
+    const views=video.metrics[0];
+    if (JSON.stringify(views[4])==='[8100,220,220,260,510,5500,17240]') views[4]=[...initial.video.metrics[0][4]];
     saved.settings.metricVersion=initial.settings.metricVersion;
   }
   if (video?.updated==='05.12.2026.' && video.viewers==='306.1K' && video.viewersChange==='+186' &&

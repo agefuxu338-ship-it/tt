@@ -99,7 +99,7 @@ export function metricData(group,metric,posted) {
   const dates = [dateAt(start,0),values.length>1 ? dateAt(start,span) : ''];
   // Preserve hand-set ticks from older backups when the scale still covers the data.
   if (labels.length && labels.every(label=>Number.isFinite(axisNumber(label))) && axisNumber(labels[0])>=peak && axisNumber(labels[0])>0) {
-    return {start,dates,span,values,labels,unit};
+    return {start,dates,span,values,labels,unit,autoCounts:false};
   }
   const rawStep = (peak || 3)/3;
   const magnitude = 10**Math.floor(Math.log10(rawStep));
@@ -113,7 +113,7 @@ export function metricData(group,metric,posted) {
   });
   if (unit==='hours') ticks.push('0.00');
   if (unit==='percent') ticks.push('0%');
-  return {start,dates,span,values,labels:ticks,unit};
+  return {start,dates,span,values,labels:ticks,unit,autoCounts:unit==='count'};
 }
 
 export function headlineNumber(value) {

@@ -312,8 +312,8 @@ const chartData = new WeakMap();
 let transition;
 let playerHistory = false;
 
-function chart(values, labels, dates, cls = '', start = '', span = values.length-1, unit = 'count') {
-  const payload = esc(JSON.stringify({values, labels, dates, start, span, unit}));
+function chart(values, labels, dates, cls = '', start = '', span = values.length-1, unit = 'count', autoCounts = false) {
+  const payload = esc(JSON.stringify({values, labels, dates, start, span, unit, autoCounts}));
   return '<div class="chart-wrap '+cls+'"><canvas class="chart" data-chart="' + payload + '" aria-label="График показателя"></canvas>'+
     '<div class="chart-guide" hidden><span class="chart-hairline"></span><span class="chart-marker"></span>'+
     '<div class="chart-tip"><strong></strong><span></span></div></div></div>';
@@ -347,7 +347,8 @@ function renderChart(canvas, from = null, progress = 1) {
   ctx.font = '10px "TikTok Sans", sans-serif';
   const videoMetric = Boolean(canvas.closest('.video .card:has(.metrics)'));
   if (videoMetric) ctx.font = '400 10.25px "TikTok Sans", sans-serif';
-  const axisWidth = Math.max(0,...labels.map(label=>ctx.measureText(label).width));
+  const displayLabels = data.autoCounts ? labels.map(label=>formatPoint(axisNumber(label),'count')) : labels;
+  const axisWidth = Math.max(0,...displayLabels.map(label=>ctx.measureText(label).width));
   const timeline = canvas.closest('.timeline');
   const likes = canvas.parentElement.classList.contains('likes-chart');
   const left = timeline ? 9 : 5;
@@ -398,8 +399,8 @@ function renderChart(canvas, from = null, progress = 1) {
     const y = evenlySpaced ? top+(bottom-top)*i/3 : bottom - (bottom-top)*axisNumber(label)/max;
     ctx.setLineDash(likes ? [1.5,1.8] : [1.5,1.5]);
     ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
-    const labelX = width-(videoMetric ? 5 : timeline ? 9 : 2)-ctx.measureText(label).width;
-    ctx.fillText(label,labelX,y+3);
+    const labelX = width-(videoMetric ? 5 : timeline ? 9 : 2)-ctx.measureText(displayLabels[i]).width;
+    ctx.fillText(displayLabels[i],labelX,y+3);
   });
   ctx.setLineDash([]);
   ctx.beginPath(); ctx.moveTo(left,bottom); ctx.lineTo(right,bottom); ctx.stroke();
@@ -533,7 +534,7 @@ function metrics(group) {
   return card('Основные метрики',
     (account ? caption(series.dates.filter(Boolean).join(' - ') || group.period) : '<p class="caption">'+labelInk('updated','Обновлено '+group.updated)+'</p>') +
     '<div class="metrics">' + grid + '</div>' +
-    chart(series.values,series.labels,series.dates,'',series.start,series.span,series.unit) +
+    chart(series.values,series.labels,series.dates,'',series.start,series.span,series.unit,series.autoCounts) +
     (account ? '<button class="reward-details" data-action="info:Статистика наград"'+
       (state.metric===5?'':' hidden')+'>Посмотреть статистику наград</button>' : '') +
     (!account ? '<div class="note">'+labelInk('note',seriesNote(current,series))+'</div>' : '')

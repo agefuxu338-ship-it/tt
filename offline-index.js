@@ -1,5 +1,5 @@
 self.studioShell = {
-  "version": "ae3d762c4b9cd6b3c2cd",
+  "version": "4d96f87fe5be68a30718",
   "files": [
     "app.js",
     "assets/analytics-back.png",
@@ -20,6 +20,7 @@ self.studioShell = {
     "assets/counter-4.png",
     "assets/fonts/Roboto-LICENSE.txt",
     "assets/fonts/TikTokSans-OFL.txt",
+    "assets/fonts/chart-figures.woff2",
     "assets/fonts/roboto-cyrillic-400-normal.woff2",
     "assets/fonts/roboto-cyrillic-500-normal.woff2",
     "assets/fonts/roboto-cyrillic-700-normal.woff2",
