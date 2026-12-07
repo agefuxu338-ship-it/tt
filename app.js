@@ -534,8 +534,8 @@ function selectMetric(index, button) {
   const start = performance.now();
   function draw(now) {
     if (!canvas.isConnected || canvas.closest('[inert]')) return;
-    const t = Math.min(1,(now-start)/240);
-    renderChart(canvas,from,1-(1-t)**3);
+    const t = Math.max(0,Math.min(1,(now-start)/280));
+    renderChart(canvas,from,1-(1-t)**2);
     if (t<1) data.frame=requestAnimationFrame(draw);
   }
   draw(start);
